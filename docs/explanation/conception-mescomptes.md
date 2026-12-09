@@ -200,7 +200,7 @@ La V1 s'arrête à la saisie, aux récurrences et au tableau de bord ; le reste 
 2. Virements entre deux comptes du même utilisateur.
 3. Budgets par catégorie et alerte en cas de dépassement.
 4. Graphiques sur plusieurs périodes et export CSV / Excel.
-5. Import du relevé bancaire (CSV ou OFX).
+5. Import du relevé bancaire : OFX d'abord, CSV ensuite ; cadré dans [Import de relevés bancaires](import-releves-bancaires.md).
 6. Application mobile.
 
 **Ordre de développement de la V1 proposé :** comptes et périodes → catégories et libellés (avec la liste fournie) → opérations et saisie rapide → tableau de bord → récurrences.

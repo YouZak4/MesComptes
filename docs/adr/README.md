@@ -20,3 +20,5 @@ Un ADR note une décision structurante et surtout **pourquoi** elle a été pris
 | 0006 | [Le front reste sur TypeScript 6](0006-typescript-reste-en-6.md) | Accepté |
 | 0007 | [Code, documentation et commits en français](0007-code-et-documentation-en-francais.md) | Accepté |
 | 0008 | [Toute modification de schéma passe par Flyway](0008-toute-modification-de-schema-par-flyway.md) | Accepté |
+| 0009 | [Les relevés s'importent au format OFX, par un lecteur unique et tolérant](0009-import-des-releves-au-format-ofx.md) | Proposé |
+| 0010 | [Le fichier de relevé importé n'est pas conservé](0010-fichier-importe-non-conserve.md) | Proposé |
