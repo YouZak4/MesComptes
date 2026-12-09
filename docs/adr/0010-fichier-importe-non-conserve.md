@@ -1,7 +1,7 @@
 # 0010 – Le fichier de relevé importé n'est pas conservé
 
 - **Date :** 2026-12-09
-- **Statut :** Proposé
+- **Statut :** Accepté
 
 ## Contexte
 

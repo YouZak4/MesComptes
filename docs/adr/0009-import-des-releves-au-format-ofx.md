@@ -1,7 +1,7 @@
 # 0009 – Les relevés s'importent au format OFX, par un lecteur unique et tolérant
 
 - **Date :** 2026-12-09
-- **Statut :** Proposé
+- **Statut :** Accepté
 
 ## Contexte
 
@@ -16,7 +16,7 @@ L'OFX est une norme publique, suivie par les banques qui le proposent. Un relev�
 MesComptes importe les relevés au format **OFX**, versions 1.x et 2.x, par **un seul lecteur générique et tolérant**, sans code propre à une banque.
 
 - Le lecteur accepte les écarts courants à la norme (balises non fermées, encodage Windows-1252 ou UTF-8, dates avec heure et fuseau, virgule décimale) plutôt que de refuser le fichier.
-- Les règles générales (prendre `MEMO` s'il complète `NAME`, `DTUSER` s'il existe, empreinte de secours sans `FITID`) remplacent les cas particuliers.
+- Les règles générales (prendre `MEMO` s'il complète `NAME`, dater par `DTPOSTED`, empreinte de secours sans `FITID`) remplacent les cas particuliers.
 - Un écran de vérification précède tout enregistrement et rattrape ce que le lecteur aurait mal compris.
 - Un traitement propre à une banque ne s'ajoute qu'en dernier recours, quand un relevé réel l'exige et qu'aucune règle générale ne suffit ; il fera alors l'objet d'un nouvel ADR.
 - Le CSV, avec un réglage des colonnes par l'utilisateur, viendra plus tard comme solution de secours pour les banques sans OFX. QIF, Excel et CMI ne sont pas pris en charge.

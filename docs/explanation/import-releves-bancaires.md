@@ -6,7 +6,7 @@ derniere_relecture: 2026-12-09
 
 Cette page cadre l'import des relevés bancaires avant tout développement : le besoin, le périmètre, les parcours, les règles métier, le découpage en lots et les critères de réussite. Les choix techniques structurants sont dans les ADR [0009](../adr/0009-import-des-releves-au-format-ofx.md) et [0010](../adr/0010-fichier-importe-non-conserve.md). Le reste de l'application est décrit dans la [conception](conception-mescomptes.md).
 
-**Statut : proposition à valider.** Les points marqués ❓ attendent une décision (voir [Questions ouvertes](#questions-ouvertes)).
+**Statut : validée le 2026-12-09.** Les choix faits sur les questions de départ sont résumés dans [Décisions](#décisions).
 
 ## Besoin
 
@@ -41,9 +41,10 @@ L'OFX est une norme : la structure est la même d'une banque à l'autre, seuls d
 | `DTSTART`, `DTEND` | `20260825000000` | Afficher la plage couverte |
 | `STMTTRN` | une opération | Une ligne de l'écran de vérification |
 | `TRNAMT` | `-60.33` | Montant (valeur absolue) et sens (signe) |
-| `DTPOSTED`, `DTUSER` | `20260825` | Date de l'opération |
-| `FITID` | `LL4YKWQKCI` | Identifiant unique, pour les doublons |
-| `NAME` | `AUCHAN ST CYR ST CYR SUR LO 21/0` | Libellé bancaire, **coupé à 32 caractères** |
+| `DTPOSTED` | `20260825` | Date de l'opération (date de comptabilisation) |
+| `DTUSER` | `20260825` | Non utilisé (voir [règle 4](#4-date)) |
+| `FITID` | `AB12CD34EF` | Identifiant unique, pour les doublons |
+| `NAME` | `SUPERMARCHE EXEMPLE VILLE SU 21/0` | Libellé bancaire, **coupé à 32 caractères** |
 | `MEMO` | absent dans ce fichier | Complète `NAME` quand la banque le fournit |
 | `TRNTYPE` | `DEBIT`, `CREDIT` | Affichage seulement : le signe de `TRNAMT` fait foi |
 | `LEDGERBAL` | solde en fin de relevé | Contrôle du solde après import (lot 2) |
@@ -80,13 +81,14 @@ flowchart TD
 5. **Validation** : un seul bouton crée toutes les lignes cochées, en une fois. Si une ligne est refusée, aucune n'est créée et l'erreur est affichée sur la ligne.
 6. **Récapitulatif** : nombre d'opérations créées, déjà présentes, rapprochées, ignorées ; lien vers la période concernée.
 
-**Cas d'erreur**
+### Cas d'erreur
 
 | Situation | Réponse |
 |---|---|
 | Fichier vide, illisible ou qui n'est pas un relevé OFX | « Ce fichier n'est pas un relevé OFX lisible. » ; rien n'est créé |
 | Fichier trop gros (plus de 1 Mo, soit plusieurs années d'opérations) | « Le fichier dépasse 1 Mo. Exportez une période plus courte. » |
 | Devise autre que l'euro | « Seuls les relevés en euros sont acceptés. » |
+| Fichier qui contient plusieurs comptes | « Ce fichier contient plusieurs comptes. Exportez un compte à la fois. » |
 | Aucune opération dans le relevé | « Ce relevé ne contient aucune opération. » |
 | Toutes les opérations déjà présentes | L'écran s'affiche, toutes les lignes « Déjà importée », bouton désactivé |
 | Compte archivé choisi | Refusé, comme pour la saisie |
@@ -120,7 +122,7 @@ L'écran est le filet de sécurité : rien n'est enregistré avant que l'utilisa
 - Un compte reçoit un champ facultatif **numéro bancaire**, renseigné à la main dans Réglages ou mémorisé lors d'un import.
 - Si l'`ACCTID` du relevé correspond au numéro d'un compte non archivé de l'utilisateur, ce compte est présélectionné. Sinon, l'utilisateur choisit.
 - Deux comptes d'un même utilisateur ne peuvent pas avoir le même numéro bancaire.
-- ❓ Un fichier qui contient plusieurs comptes (plusieurs `STMTRS`) : un import par compte, ou tous en une fois ? Proposition : l'écran demande quel compte du fichier importer.
+- Un import porte sur **un seul compte**. Un fichier qui en contient plusieurs (plusieurs `STMTRS`) est refusé : l'utilisateur exporte un fichier par compte depuis sa banque.
 
 ### 3. Montant et sens
 
@@ -130,14 +132,14 @@ L'écran est le filet de sécurité : rien n'est enregistré avant que l'utilisa
 
 ### 4. Date
 
-- Date de l'opération = `DTUSER` s'il est présent, sinon `DTPOSTED`. Seule la partie date compte.
-- ❓ Date des paiements par carte : la banque comptabilise un achat du 21/08 le 25/08 et n'indique le 21/08 que dans le libellé. Lire cette date dans le libellé serait propre à chaque banque. Proposition : garder la date de la banque (une opération proche d'une limite de période peut alors tomber dans la période suivante), et revoir la question avec d'autres relevés.
+- Date de l'opération = `DTPOSTED`, la date à laquelle la banque a comptabilisé l'opération. Seule la partie date compte.
+- `DTUSER` n'est pas utilisé, et la date d'achat écrite dans le libellé (« 21/08 CARTE ») n'est pas lue : elle dépend de chaque banque. Un achat par carte du 21/08 comptabilisé le 25/08 est donc daté du 25/08, et un achat fait juste avant la fin d'une période peut tomber dans la suivante. C'est aussi la date du relevé de la banque, ce qui facilite la comparaison des soldes.
 - La période se déduit de la date ([ADR 0001](../adr/0001-periode-deduite-de-la-date.md)) ; les périodes manquantes sont créées comme pour la saisie.
 
 ### 5. Libellé bancaire
 
 - Le libellé bancaire = `NAME`, complété par `MEMO` quand celui-ci est plus long ou apporte du texte absent de `NAME`. Les espaces multiples sont réduits.
-- ❓ Il est conservé sur l'opération dans un nouveau champ **libellé bancaire** (255 caractères), affiché dans la liste des opérations et cherché par le filtre texte, plutôt que dans la note, qui reste à l'utilisateur.
+- Il est conservé sur l'opération dans un nouveau champ **libellé bancaire** (255 caractères), affiché dans la liste des opérations et cherché par le filtre texte. La note reste à l'utilisateur.
 
 ### 6. Catégorie et libellé MesComptes
 
@@ -161,7 +163,8 @@ L'écran est le filet de sécurité : rien n'est enregistré avant que l'utilisa
 
 Les récurrences créent déjà le loyer, le salaire ou les abonnements, et l'utilisateur a pu saisir certaines dépenses à la main. Les importer à nouveau les compterait deux fois.
 
-- Une ligne est rapprochée d'une opération existante **sans identifiant bancaire**, sur le même compte, de même sens et de même montant, datée à ±5 jours ❓. S'il y a plusieurs candidates, la plus proche en date.
+- Une ligne est rapprochée d'une opération existante **sans identifiant bancaire**, sur le même compte, de même sens et de même montant, datée à 5 jours au plus d'écart. S'il y a plusieurs candidates, la plus proche en date. Exemple : un loyer créé par sa récurrence le 05/09 et prélevé par la banque le 08/09 est rapproché.
+- Un écart plus large confondrait des dépenses différentes de même montant (deux pleins à 60 € à une semaine d'intervalle) ; un écart plus court laisserait passer les prélèvements décalés par un week-end ou un jour férié.
 - Rapprocher = l'opération existante reçoit l'identifiant et le libellé bancaires ; sa date, son libellé et sa catégorie ne changent pas. Aucune opération n'est créée.
 - L'utilisateur peut refuser un rapprochement : la ligne redevient « Nouvelle ».
 
@@ -169,20 +172,21 @@ Les récurrences créent déjà le loyer, le salaire ou les abonnements, et l'ut
 
 Les virements entre comptes ne sont pas dans la V1. Un relevé en contient pourtant (vers un livret, depuis un autre compte de l'utilisateur). Importés comme une dépense et un revenu ordinaires, ils gonfleraient les totaux du tableau de bord.
 
-- La ligne reçoit le badge « Virement ? » quand son libellé bancaire contient le numéro bancaire ou le nom d'un autre compte de l'utilisateur, ou commence par « VIR » ❓.
-- ❓ Traitement par défaut à décider : décochée (non importée), ou importée dans une catégorie dédiée « Virements internes » exclue des totaux ? Proposition pour le lot 1 : décochée par défaut, l'utilisateur coche s'il veut l'importer comme une opération ordinaire. Le vrai traitement viendra avec les virements.
+- La ligne reçoit le badge « Virement ? » quand son libellé bancaire contient le numéro bancaire ou le nom d'un autre compte de l'utilisateur, ou commence par « VIR ».
+- Une ligne « Virement ? » est **décochée par défaut** : elle n'est pas importée, sauf si l'utilisateur la coche pour l'importer comme une dépense ou un revenu ordinaire.
+- Le vrai traitement (un virement qui débite un compte et crédite l'autre, hors des totaux) viendra avec les virements entre comptes.
 
 ### 10. Solde du compte
 
 - Une ligne datée avant la date du solde initial du compte est importable mais ne compte pas dans le solde ; l'écran l'indique.
-- ❓ Pour l'arrivée tardive, proposer de reculer la date du solde initial et de recalculer le solde initial à partir du `LEDGERBAL` du relevé (lot 2) ?
+- Lot 2 : pour l'arrivée tardive, quand des lignes sont antérieures à la date du solde initial, l'écran propose (sans l'imposer) de reculer cette date au début du relevé et de recalculer le solde initial à partir du `LEDGERBAL` : solde initial = solde de la banque − revenus + dépenses du compte entre la nouvelle date et la date du `LEDGERBAL`, lignes importées comprises.
 - Lot 2 : après import, si le relevé fournit `LEDGERBAL`, le récapitulatif compare le solde de la banque et celui de l'application à la même date et affiche l'écart.
 
 ### 11. Enregistrement
 
 - Tout ou rien : les lignes cochées sont créées dans une seule transaction.
 - Une opération importée est ensuite une opération comme les autres : modifiable et supprimable. La supprimer libère son identifiant, elle pourra être réimportée.
-- ❓ Faut-il pouvoir annuler un import entier (« Annuler l'import du 09/12 ») ? Cela demande de garder une trace de chaque import (date, compte, nombre d'opérations). Proposition : pas au lot 1.
+- Un import entier ne s'annule pas d'un coup : aucune trace des imports n'est gardée. Une opération importée par erreur se supprime comme les autres. À revoir si le besoin apparaît.
 
 ### 12. Données personnelles
 
@@ -224,7 +228,7 @@ Chaque lot est une branche `feat/…`, livrable seule, avec ses tests et sa camp
 | Lot | Contenu | Valeur pour l'utilisateur |
 |---|---|---|
 | 1. Import OFX | Lecteur OFX 1 et 2, rattachement au compte, écran de vérification, doublons par identifiant, catégorie choisie à la main ou en lot, enregistrement | Rattraper un mois en quelques minutes au lieu d'une heure |
-| 2. Rapprochement | Rapprochement avec les opérations saisies et récurrentes, contrôle du solde, opérations avant la date du solde initial | Importer sans doubler le loyer ni le salaire |
+| 2. Rapprochement | Rapprochement avec les opérations saisies et récurrentes, contrôle du solde, recul de la date du solde initial | Importer sans doubler le loyer ni le salaire |
 | 3. Propositions | Règles mémorisées, recherche du libellé dans le texte bancaire, écran des règles | Un relevé du mois classé presque tout seul |
 | 4. Plus tard | CSV avec choix des colonnes, relevés de carte à débit différé | Banques ou comptes sans OFX |
 
@@ -232,7 +236,7 @@ Chaque lot est une branche `feat/…`, livrable seule, avec ses tests et sa camp
 
 Un lot est terminé quand ses critères sont vérifiés dans la campagne de tests de sa branche.
 
-**Lot 1**
+### Lot 1
 
 1. Un relevé OFX 1 (Windows-1252) et un relevé OFX 2 (XML, UTF-8) contenant les mêmes opérations donnent le même écran de vérification, accents compris.
 2. Un relevé dont le numéro est mémorisé présélectionne le bon compte ; sinon l'utilisateur choisit et peut mémoriser le numéro.
@@ -240,33 +244,42 @@ Un lot est terminé quand ses critères sont vérifiés dans la campagne de test
 4. Deux relevés qui se chevauchent d'une semaine : seules les opérations nouvelles sont créées.
 5. Les montants, dates et sens des opérations créées correspondent au relevé ; les totaux du tableau de bord changent d'autant.
 6. Une ligne en catégorie de mauvais type est refusée et rien n'est créé.
-7. Un fichier texte quelconque, un fichier vide, un relevé en dollars et un fichier de 2 Mo sont refusés avec leur message.
-8. Un `compteId` d'un autre utilisateur répond 404 à l'analyse et à l'enregistrement.
-9. Un fichier OFX 2 contenant une entité externe (XXE) n'est pas interprété.
-10. Aucun fichier ni libellé bancaire n'apparaît sur le disque ou dans les journaux du serveur après un import.
+7. Un fichier texte quelconque, un fichier vide, un relevé en dollars, un relevé à deux comptes et un fichier de 2 Mo sont refusés avec leur message.
+8. Une ligne « VIR » vers un autre compte de l'utilisateur est décochée par défaut.
+9. La date des opérations créées est celle de `DTPOSTED`.
+10. Un `compteId` d'un autre utilisateur répond 404 à l'analyse et à l'enregistrement.
+11. Un fichier OFX 2 contenant une entité externe (XXE) n'est pas interprété.
+12. Aucun fichier ni libellé bancaire n'apparaît sur le disque ou dans les journaux du serveur après un import.
 
-**Lot 2**
+### Lot 2
 
-1. Un loyer créé par une récurrence et présent dans le relevé est « Rapprochée » ; après import, il n'existe qu'une opération, avec son identifiant bancaire.
-2. Refuser le rapprochement crée une seconde opération.
-3. Le récapitulatif affiche le solde de la banque, celui de l'application et l'écart.
+1. Un loyer créé par une récurrence le 05 et prélevé le 08 est « Rapprochée » ; prélevé le 11, il est « Nouvelle ».
+2. Un loyer rapproché : après import, il n'existe qu'une opération, avec son identifiant bancaire.
+3. Refuser le rapprochement crée une seconde opération.
+4. Des lignes antérieures à la date du solde initial déclenchent la proposition de recul ; acceptée, le solde de l'application égale celui de la banque.
+5. Le récapitulatif affiche le solde de la banque, celui de l'application et l'écart.
 
-**Lot 3**
+### Lot 3
 
 1. Après avoir classé « AUCHAN » en Supermarché avec mémorisation, le relevé suivant propose Supermarché sur toutes les lignes AUCHAN.
 2. Une proposition se modifie avant import, et une règle se supprime dans Réglages.
 
-**Jeux de tests à fabriquer** (dans `back/src/test/resources/ofx/`, données inventées) : OFX 1 en Windows-1252 avec accents ; le même en OFX 2 UTF-8 ; un relevé sans `FITID` ; un relevé avec `MEMO` plus long que `NAME` ; deux relevés qui se chevauchent ; un relevé à deux comptes ; des dates avec heure et fuseau ; des balises fermées et non fermées mélangées ; un fichier XML avec entité externe.
+### Jeux de tests à fabriquer
 
-## Questions ouvertes
+À placer dans `back/src/test/resources/ofx/`, avec des données inventées : OFX 1 en Windows-1252 avec accents ; le même en OFX 2 UTF-8 ; un relevé sans `FITID` ; un relevé avec `MEMO` plus long que `NAME` ; deux relevés qui se chevauchent ; un relevé à deux comptes ; des dates avec heure et fuseau ; des balises fermées et non fermées mélangées ; un fichier XML avec entité externe.
 
-| # | Question | Proposition |
+## Décisions
+
+Questions de départ tranchées par Romain le 2026-12-09.
+
+| # | Question | Décision |
 |---|---|---|
-| 1 | Virements vers ou depuis ses propres comptes ([règle 9](#9-virements-entre-ses-propres-comptes)) | Décochés par défaut au lot 1 |
-| 2 | Où garder le libellé bancaire ([règle 5](#5-libellé-bancaire)) | Nouveau champ, distinct de la note |
-| 3 | Date des paiements par carte ([règle 4](#4-date)) | Date de la banque, à revoir avec d'autres relevés |
-| 4 | Recalcul du solde initial à partir du relevé ([règle 10](#10-solde-du-compte)) | Au lot 2, proposé et non imposé |
-| 5 | Annuler un import entier ([règle 11](#11-enregistrement)) | Pas au lot 1 |
-| 6 | Tolérance de date du rapprochement ([règle 8](#8-rapprochement-avec-les-opérations-existantes-lot-2)) | ±5 jours |
-| 7 | Fichier à plusieurs comptes ([règle 2](#2-rattachement-au-compte)) | Choisir un compte du fichier par import |
-| 8 | Stabilité des `FITID` de sa banque | Exporter deux fois le même mois et comparer |
+| 1 | Virements vers ou depuis ses propres comptes ([règle 9](#9-virements-entre-ses-propres-comptes)) | Badge « Virement ? » et ligne décochée par défaut ; le vrai traitement viendra avec les virements |
+| 2 | Où garder le libellé bancaire ([règle 5](#5-libellé-bancaire)) | Nouveau champ « libellé bancaire », la note reste à l'utilisateur |
+| 3 | Date des paiements par carte ([règle 4](#4-date)) | `DTPOSTED`, date de comptabilisation par la banque |
+| 4 | Recalcul du solde initial à partir du relevé ([règle 10](#10-solde-du-compte)) | Oui, proposé et non imposé, au lot 2 |
+| 5 | Annuler un import entier ([règle 11](#11-enregistrement)) | Non, pas pour le moment |
+| 6 | Écart de date du rapprochement ([règle 8](#8-rapprochement-avec-les-opérations-existantes-lot-2)) | 5 jours |
+| 7 | Fichier à plusieurs comptes ([règle 2](#2-rattachement-au-compte)) | Un import par compte ; un fichier à plusieurs comptes est refusé |
+
+Reste à vérifier : la stabilité des `FITID` de sa banque, en exportant deux fois le même mois et en comparant les deux fichiers.

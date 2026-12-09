@@ -8,7 +8,7 @@ Elle est rangée selon le **besoin du lecteur** (cadre [Diátaxis](https://diata
 |---|---|---|
 | `how-to/` | faire une tâche précise | [Ajouter une route](how-to/back/ajouter-une-route.md), [écrire une migration Flyway](how-to/back/ecrire-une-migration-flyway.md), [régénérer `openapi.json`](how-to/back/regenerer-openapi.md) |
 | `reference/` | consulter un fait exact | [API REST](reference/api/README.md) et `openapi.json`, [objets du back](reference/back/objets-back.md), [architecture du front](reference/front/architecture-front.md), [charte graphique « Sapin »](reference/visuel/charte-graphique.md) |
-| `explanation/` | comprendre le pourquoi | [Document de conception](explanation/conception-mescomptes.md) : périmètre V1 et règles métier ; [import de relevés bancaires](explanation/import-releves-bancaires.md) (en conception) |
+| `explanation/` | comprendre le pourquoi | [Document de conception](explanation/conception-mescomptes.md) : périmètre V1 et règles métier ; [import de relevés bancaires](explanation/import-releves-bancaires.md) |
 | [`adr/`](adr/README.md) | savoir pourquoi un choix a été fait | Décisions d'architecture, une par fichier |
 | [`tests/`](tests/cahier-de-test.md) | savoir ce qui a été testé | Cahier de test : campagnes fonctionnelles et de non-régression |
 
