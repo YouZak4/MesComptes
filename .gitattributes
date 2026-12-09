@@ -1,0 +1,7 @@
+# Fins de ligne : LF dans le dépôt et dans les copies de travail, sous Windows comme sous Linux
+# (Prettier attend du LF, les scripts shell et la CI tournent sous Linux).
+* text=auto eol=lf
+
+# Scripts Windows : CRLF
+*.cmd text eol=crlf
+*.bat text eol=crlf
