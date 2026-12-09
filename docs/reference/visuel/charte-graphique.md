@@ -42,6 +42,8 @@ Trois principes :
 | `--vert-200` · Menthe | `#D8EBDF` | Logo, avatar, pastilles sur fond vert |
 | `--vert-100` · Brume | `#DCEFE4` | Pastille de l'indicateur « Revenus » |
 | `--vert-50` · Fond | `#F3F6F4` | Fond de page, onglet actif du menu, encarts internes |
+| `--sur-sombre` | `#E3F0E9` | Texte de la barre de menu |
+| `--sur-sombre-doux` | `#B9D6C6` | Libellé de la carte Forêt (« Solde de la période ») |
 
 ### 2.2 Action
 
@@ -60,6 +62,8 @@ Trois principes :
 | `--encre` | `#17241E` | Texte principal (vert presque noir, jamais du noir pur) |
 | `--encre-douce` | `#55665D` | Texte secondaire, libellés, dates, méta |
 | `--trait` | `#E1E8E4` | Séparateurs, bordures de champ au repos |
+| `--encre-pale` | `#7B8B82` | Texte indicatif des champs, « Aucune date » |
+| `--encre-estompee` | `#A3B1A9` | Jours du calendrier hors de la période |
 | `--blanc` | `#FFFFFF` | Cartes, champs, fenêtres |
 
 ### 2.4 Sémantique (montants)
@@ -162,6 +166,7 @@ Règles :
 | `--ombre-carte` | `0 1px 2px #123F2E14` | Cartes et sélecteur de période, à peine visible |
 | `--ombre-flottante` | `0 6px 18px #123F2E33` | Bouton « Nouvelle opération » flottant |
 | `--ombre-fenetre` | `0 24px 48px #123F2E33` | Fenêtre modale |
+| `--halo-focus` | `0 0 0 3px #1B5C4226` | Halo d'un champ qui a le focus |
 
 On n'empile jamais une bordure et une ombre sur une carte.
 
@@ -236,7 +241,7 @@ Icônes d'interface :
 ### 7.2 Cartes
 
 Fond blanc, rayon 18 px, marge intérieure 22 px, `--ombre-carte`, sans bordure. Titre en 16 px / 800, suivi d'un lien discret « Tout voir » aligné à droite si besoin.
-**Carte héros** (solde) : fond Forêt `#123F2E`, libellé en `#B9D6C6`, montant 32 px en blanc (ou `--negatif-sur-sombre` s'il est négatif).
+**Carte héros** (solde) : fond Forêt `#123F2E`, libellé en `--sur-sombre-doux` (`#B9D6C6`), montant 32 px en blanc (ou `--negatif-sur-sombre` s'il est négatif).
 
 ### 7.3 Indicateur
 
@@ -262,7 +267,7 @@ Fond `--vert-50`, rayon 14 px, marge intérieure 12 × 14 px. Il sert aux prévi
 
 - Libellé au-dessus, 13 px / 700, `--encre`.
 - Champ : fond blanc, bordure 1 px `#C9D6CE`, rayon 12 px, hauteur 46 px, marge intérieure 0 × 14 px, texte 15 px.
-- Focus : bordure Sapin et halo `0 0 0 3px #1B5C4226`.
+- Focus : bordure Sapin et halo `--halo-focus`.
 - Erreur : bordure `#A8352A`, message en 12 px brique sous le champ, précédé de l'icône `circle-alert`.
 - **Champ montant** : 28 px / 800, chiffres tabulaires, « € » en suffixe dans le champ en `--encre-douce`.
 - **Champ date** : un bouton qui ouvre le calendrier de l'application, voir 7.11.
@@ -284,7 +289,7 @@ Texte `--encre-douce` centré dans la carte, avec une icône Lucide de 28 px en 
 
 Le sélecteur de date du navigateur n'est jamais utilisé : tous les champs date ouvrent le calendrier de l'application.
 
-- **Champ** : même allure qu'un champ de saisie (7.7), mais c'est un bouton. Icône `calendar-days` de 18 px en Sapin, puis la date en clair : `sam. 25 juillet 2026`. Sans date (champ facultatif) : « Aucune date » en `#7B8B82`.
+- **Champ** : même allure qu'un champ de saisie (7.7), mais c'est un bouton. Icône `calendar-days` de 18 px en Sapin, puis la date en clair : `sam. 25 juillet 2026`. Sans date (champ facultatif) : « Aucune date » en `--encre-pale`.
 - **Calendrier** : carte blanche de 320 px, rayon 14 px, marge intérieure 14 px, `--ombre-fenetre`. Il s'ouvre sous le champ, ou au-dessus quand la place manque, et s'aligne à droite quand il dépasserait de l'écran.
 - **En-tête** : boutons icône `chevron-left` / `chevron-right` (7.1), au centre le nom de la période ou du mois en 15 px / 800, puis ses bornes en méta : `du 25 juil. au 24 août`.
 - **Grille** : semaines entières du lundi au dimanche, en-têtes `L M M J V S D` en 11 px / 700 `--encre-douce`. Jours de 40 px de haut, rayon 10 px, 14 px / 600, chiffres tabulaires.
@@ -296,7 +301,7 @@ Le sélecteur de date du navigateur n'est jamais utilisé : tous les champs date
 | Survol | fond `--vert-50`, texte Sapin |
 | Aujourd'hui | anneau intérieur 1,5 px `--vert-300`, graisse 800 |
 | Choisi | fond Sapin, texte blanc, repère du mois en `--vert-200` |
-| Hors de la période (complète les semaines) | `#A3B1A9`, graisse 500, reste cliquable |
+| Hors de la période (complète les semaines) | `--encre-estompee`, graisse 500, reste cliquable |
 | Avant la date minimale | opacité 0,35, non cliquable |
 | Focus clavier | anneau 2 px Sapin |
 
@@ -348,6 +353,8 @@ Fond `--vert-50`. Carte blanche centrée de 420 px (rayon 18 px, marge intérieu
   --vert-200: #D8EBDF;
   --vert-100: #DCEFE4;
   --vert-50:  #F3F6F4;
+  --sur-sombre: #E3F0E9;
+  --sur-sombre-doux: #B9D6C6;
 
   /* Action */
   --jaune-500: #E9B949;
@@ -359,6 +366,8 @@ Fond `--vert-50`. Carte blanche centrée de 420 px (rayon 18 px, marge intérieu
   --encre-douce: #55665D;
   --trait: #E1E8E4;
   --trait-champ: #C9D6CE;
+  --encre-pale: #7B8B82;
+  --encre-estompee: #A3B1A9;
   --blanc: #FFFFFF;
 
   /* Sémantique */
@@ -382,6 +391,7 @@ Fond `--vert-50`. Carte blanche centrée de 420 px (rayon 18 px, marge intérieu
   --ombre-carte: 0 1px 2px #123F2E14;
   --ombre-flottante: 0 6px 18px #123F2E33;
   --ombre-fenetre: 0 24px 48px #123F2E33;
+  --halo-focus: 0 0 0 3px #1B5C4226;
 
   /* Mise en page */
   --largeur-contenu: 1180px;

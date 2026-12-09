@@ -8,6 +8,8 @@
     --vert-200: #d8ebdf;
     --vert-100: #dcefe4;
     --vert-50: #f3f6f4;
+    --sur-sombre: #e3f0e9;
+    --sur-sombre-doux: #b9d6c6;
 
     /* Action */
     --jaune-500: #e9b949;
@@ -19,6 +21,8 @@
     --encre-douce: #55665d;
     --trait: #e1e8e4;
     --trait-champ: #c9d6ce;
+    --encre-pale: #7b8b82;
+    --encre-estompee: #a3b1a9;
     --blanc: #ffffff;
 
     /* Sémantique */
@@ -42,6 +46,7 @@
     --ombre-carte: 0 1px 2px #123f2e14;
     --ombre-flottante: 0 6px 18px #123f2e33;
     --ombre-fenetre: 0 24px 48px #123f2e33;
+    --halo-focus: 0 0 0 3px #1b5c4226;
 
     /* Mise en page */
     --largeur-contenu: 1180px;
@@ -401,7 +406,7 @@ a.badge:hover {
 
 input::placeholder,
 textarea::placeholder {
-    color: #7b8b82;
+    color: var(--encre-pale);
 }
 
 :where(
@@ -411,7 +416,7 @@ textarea::placeholder {
 ):focus {
     outline: none;
     border-color: var(--vert-700);
-    box-shadow: 0 0 0 3px #1b5c4226;
+    box-shadow: var(--halo-focus);
 }
 
 input[aria-invalid="true"],

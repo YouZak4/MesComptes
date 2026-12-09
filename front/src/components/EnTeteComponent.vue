@@ -99,7 +99,7 @@ async function deconnexion() {
     top: 0;
     z-index: 900;
     background: var(--vert-700);
-    color: #e3f0e9;
+    color: var(--sur-sombre);
 }
 
 .barre-contenu {
@@ -117,14 +117,14 @@ async function deconnexion() {
     display: flex;
     align-items: center;
     gap: 10px;
-    color: #ffffff;
+    color: var(--blanc);
     font-size: 17px;
     font-weight: 800;
     letter-spacing: -0.01em;
 }
 
 .marque:hover {
-    color: #ffffff;
+    color: var(--blanc);
     text-decoration: none;
 }
 
@@ -159,7 +159,7 @@ async function deconnexion() {
 
 .onglet:hover {
     background: var(--vert-800);
-    color: #ffffff;
+    color: var(--blanc);
     text-decoration: none;
 }
 
@@ -193,7 +193,7 @@ async function deconnexion() {
 }
 
 .nom {
-    color: #ffffff;
+    color: var(--blanc);
     font-weight: 700;
 }
 
@@ -203,7 +203,7 @@ async function deconnexion() {
 
 .deconnexion:hover:not(:disabled) {
     background: var(--vert-800);
-    color: #ffffff;
+    color: var(--blanc);
 }
 
 /* Mobile : onglets en icônes seules, sur leur propre ligne */

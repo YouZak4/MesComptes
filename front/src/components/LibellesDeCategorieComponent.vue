@@ -78,6 +78,6 @@ button:focus-visible {
 
 button:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px #1b5c4226;
+    box-shadow: var(--halo-focus);
 }
 </style>

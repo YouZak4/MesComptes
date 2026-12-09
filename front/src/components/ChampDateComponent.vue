@@ -372,14 +372,14 @@ function surTouche(event: KeyboardEvent) {
 }
 
 .declencheur.sans-date {
-    color: #7b8b82;
+    color: var(--encre-pale);
 }
 
 .declencheur:focus-visible,
 .declencheur[aria-expanded="true"] {
     outline: none;
     border-color: var(--vert-700);
-    box-shadow: 0 0 0 3px #1b5c4226;
+    box-shadow: var(--halo-focus);
 }
 
 .calendrier {
@@ -490,7 +490,7 @@ function surTouche(event: KeyboardEvent) {
 
 /* Jours qui complètent les semaines, hors de la période */
 .jour.hors {
-    color: #a3b1a9;
+    color: var(--encre-estompee);
     font-weight: 500;
 }
 
