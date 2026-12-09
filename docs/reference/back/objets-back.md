@@ -40,7 +40,7 @@ Toutes les autres données (comptes, périodes, catégories perso…) pointent v
 
 ### Role (`role`)
 
-Un simple nom de rôle unique (ex. `ROLE_UTILISATEUR`). Il sert à Spring Security : `CustomUserDetails` transforme les rôles de l'utilisateur en autorisations.
+Un simple nom de rôle unique (ex. `ROLE_UTILISATEUR`). Il sert à Spring Security : `CustomUserDetails` transforme les rôles de l'utilisateur en autorisations. Le rôle `ROLE_UTILISATEUR`, donné à chaque inscription, est posé par la migration `V2__role_utilisateur.sql`.
 
 ### InscriptionEnAttente (`inscriptions_en_attente`)
 
