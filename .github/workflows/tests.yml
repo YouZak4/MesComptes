@@ -1,0 +1,73 @@
+# Tests du back et du front : les contrôles de l'étape 1 de CONTRIBUTING.md (« Avant de pousser une branche »).
+# Le back tourne sur une base PostgreSQL neuve, où toutes les migrations Flyway sont jouées depuis V1.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+jobs:
+  back:
+    name: Back (./mvnw test)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: mescomptes
+          POSTGRES_USER: mescomptes
+          POSTGRES_PASSWORD: mescomptes
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Créer la configuration à partir du modèle
+        run: cp back/src/main/resources/application.properties.example back/src/main/resources/application.properties
+      - name: Lancer les tests
+        working-directory: back
+        env:
+          # Valeurs de CI uniquement : les variables d'environnement remplacent les A_REMPLACER du modèle.
+          SPRING_DATASOURCE_USERNAME: mescomptes
+          SPRING_DATASOURCE_PASSWORD: mescomptes
+          JWT_SECRET: cle-de-ci-sans-valeur-reelle-0123456789abcdef
+        run: bash ./mvnw -B test
+
+  front:
+    name: Front (test, build, lint)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          # Version lue dans le champ packageManager
+          package_json_file: front/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: front/.nvmrc
+          cache: pnpm
+          cache-dependency-path: front/pnpm-lock.yaml
+      - name: Installer les dépendances
+        run: pnpm install --frozen-lockfile
+      - name: Tests
+        run: pnpm test
+      - name: Build
+        run: pnpm build
+      - name: Lint
+        run: pnpm lint
