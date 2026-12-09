@@ -35,7 +35,7 @@ Les comptes de l'utilisateur (« Compte courant », « Livret A »…). Un premi
 
 ## `GET /comptes`
 
-**200** : liste de `DtoCompte`, archivés compris, triée par nom.
+**200** : liste de `DtoCompte`, archivés compris, triée par nom dans l'ordre alphabétique français.
 
 ## `POST /comptes`
 

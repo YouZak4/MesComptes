@@ -1,21 +1,26 @@
 package com.mescomptes.backend.controller;
 
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Règles de format de l'identifiant et du mot de passe à l'inscription, et connexion d'un compte
- * dont le mot de passe ne les suit pas (créé avant elles).
+ * Inscription jusqu'à la validation du code, règles de format de l'identifiant et du mot de passe,
+ * et connexion d'un compte dont le mot de passe ne les suit pas (créé avant elles).
  */
 class InscriptionTests extends ApiTestBase {
 
@@ -39,6 +44,24 @@ class InscriptionTests extends ApiTestBase {
                         .content(inscription(identifiantNeuf(), "Correct-123")))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.jeton").isNotEmpty());
+    }
+
+    @Test
+    void uneInscriptionValideeParSonCodeCreeLUtilisateurAvecSonRole() throws Exception {
+        String reponse = mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(inscription(identifiantNeuf(), "Correct-123")))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        String jeton = JsonPath.read(reponse, "$.jeton");
+        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
+        verify(mailService).envoyerCodeVerification(anyString(), code.capture());
+
+        // Sur une base neuve, le rôle vient de la migration V2__role_utilisateur
+        mvc.perform(post("/auth/register/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"jeton": "%s", "code": "%s"}""".formatted(jeton, code.getValue())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.roles").value(contains("ROLE_UTILISATEUR")));
     }
 
     @Test

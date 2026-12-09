@@ -50,18 +50,20 @@ Une branche qui apporte une fonctionnalité n'est poussée que si les quatre ét
   ---
   ```
 
-- La CI vérifie la syntaxe Markdown, les liens et `openapi.json` à chaque pull request (voir [Contrôles automatiques](#contrôles-automatiques)).
+- La CI vérifie la syntaxe Markdown, les liens et `openapi.json` à chaque pull request, et y lance les tests du back et du front (voir [Contrôles automatiques](#contrôles-automatiques)).
 - Organisation de la documentation : [`docs/README.md`](docs/README.md).
 
 ## Contrôles automatiques
 
-Le workflow `.github/workflows/docs.yml` tourne sur chaque pull request et à chaque push sur `develop` et `master` :
+Les workflows `.github/workflows/docs.yml` et `.github/workflows/tests.yml` tournent sur chaque pull request et à chaque push sur `develop` et `master` :
 
 | Contrôle | Outil | Échoue si… |
 |---|---|---|
 | Syntaxe Markdown | markdownlint (règles dans `.markdownlint-cli2.yaml`) | un fichier `.md` ne respecte pas les règles |
 | Liens internes | lychee, hors ligne | un lien relatif ou une ancre `#…` ne mène nulle part |
 | Description de l'API | export OpenAPI sur une base PostgreSQL de CI | `openapi.json` régénéré diffère de celui commité |
+| Tests du back | `./mvnw test` sur une base PostgreSQL neuve (toutes les migrations depuis V1) | un test échoue |
+| Tests du front | `pnpm test`, `pnpm build` et `pnpm lint` | un test, la compilation ou le lint échoue |
 
 Pour corriger une erreur markdownlint, lire la règle citée (`MD032`…) dans la [documentation de markdownlint](https://github.com/DavidAnson/markdownlint/blob/main/doc/Rules.md).
 

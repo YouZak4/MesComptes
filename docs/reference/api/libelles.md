@@ -27,7 +27,7 @@ Le libellé dit ce qu'est une opération (« Netflix », « Loyer ») et porte u
 |---|---|
 | `q` (facultatif) | Texte tapé dans la saisie |
 
-- **Sans `q`** : tous les libellés, fournis et personnels, masqués et archivés compris, triés par nom.
+- **Sans `q`** : tous les libellés, fournis et personnels, masqués et archivés compris, triés par nom dans l'ordre alphabétique français.
 - **Avec `q`**, pour l'autocomplétion :
   - les libellés dont le nom contient `q`, sans tenir compte des majuscules ni des espaces en trop ;
   - les plus utilisés par l'utilisateur d'abord, **20 au plus** ;
