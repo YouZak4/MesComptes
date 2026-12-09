@@ -169,6 +169,7 @@ Entités et relations (schéma des liens dans [Les objets du back](../reference/
 - `utilisateur_id` sur `compte`, `periode`, `operation` (via le compte) et `recurrence` ; nullable sur `categorie` et `libelle`, où vide signifie « fourni ».
 - Table `masquage (utilisateur_id, type_element, element_id)` pour cacher un élément fourni.
 - Unicité du nom par utilisateur sur `categorie` et `libelle`, calculée sur `lower(trim(nom))`.
+- Collation ICU `fr-x-icu` sur le `nom` de `compte`, `categorie` et `libelle` : les listes triées par nom suivent l'ordre alphabétique français (« Prêt » avant « Prime »), quelle que soit la collation de la base.
 - `montant NUMERIC(12,2) CHECK (montant > 0)` sur `operation` et `recurrence`.
 - Unicité `(recurrence_id, date)` sur `operation`, pour ne jamais générer deux fois la même occurrence.
 - Contiguïté des périodes vérifiée par le service : la fin d'une période est la veille du début de la suivante.

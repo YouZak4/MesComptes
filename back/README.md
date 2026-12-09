@@ -11,6 +11,8 @@ API REST de MesComptes : Spring Boot 4.2, Java 21, PostgreSQL. Elle sert le fron
   CREATE DATABASE mescomptes OWNER "<utilisateur_appli>";
   ```
 
+- PostgreSQL compilé avec ICU (c'est le cas des installeurs officiels et de l'image Docker) : la migration `V3` trie les noms avec la collation `fr-x-icu`.
+
 ## Configuration
 
 `src/main/resources/application.properties` n'est pas versionné. Créez-le à partir du modèle, puis remplacez les valeurs `A_REMPLACER` (connexion à la base, secret JWT) :
