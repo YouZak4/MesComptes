@@ -106,7 +106,8 @@ export const COULEUR_REVENUS: Teinte = {
     teinte: "#DCEFE4",
 };
 
-const NEUTRE: Teinte = { couleur: "#6B7079", teinte: "#ECEDEF" };
+// Couple gris d’« Autres dépenses » : catégorie sans couleur et regroupement « Autres » du tableau de bord
+export const NEUTRE: Teinte = { couleur: "#6B7079", teinte: "#ECEDEF" };
 
 // Couleur absente : neutre. Couleur hors charte (ancienne catégorie personnelle) : teinte calculée
 export function teinteDe(

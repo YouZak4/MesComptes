@@ -285,7 +285,7 @@ function terminer(nbRecurrences: number) {
 
 .etapes .active .numero {
     background: var(--vert-700);
-    color: #ffffff;
+    color: var(--blanc);
     box-shadow: none;
 }
 

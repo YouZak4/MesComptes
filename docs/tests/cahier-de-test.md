@@ -12,6 +12,7 @@ Campagne la plus récente en premier.
 
 | Date | N° | Branche | Bilan |
 |---|---|---|---|
+| 2026-12-09 | 7 | [`chore/rangement`](campagnes/2026-12-09-7-chore-rangement.md) | Aucune régression constatée. Écrans identiques au pixel près. |
 | 2026-12-09 | 6 | [`fix/base-neuve`](campagnes/2026-12-09-6-fix-base-neuve.md) | Aucune régression constatée. Inscription et tri par nom corrigés sur une base neuve. |
 | 2026-11-24 | 5 | [`chore/versions-majeures-front`](campagnes/2026-11-24-5-chore-versions-majeures-front.md) | Aucune régression constatée. |
 | 2026-11-23 | 4 | [`fix/longueur-mot-de-passe`](campagnes/2026-11-23-4-fix-longueur-mot-de-passe.md) | Aucune régression constatée. |

@@ -33,7 +33,7 @@ import {
     formatPourcentage,
     versIso,
 } from "@/utils/format.ts";
-import { teinteDe } from "@/utils/categories.ts";
+import { NEUTRE, teinteDe } from "@/utils/categories.ts";
 import { messageErreur } from "@/utils/erreurs.ts";
 import { idConnu, idDepuisQuery } from "@/utils/routage.ts";
 
@@ -215,7 +215,11 @@ const repartition = computed<Segment[]>(() => {
             nom: "Autres",
             total: Math.round(reste * 100) / 100,
             part: part(reste),
-            pastille: { icone: "package", couleur: "#6B7079", type: "DEPENSE" },
+            pastille: {
+                icone: "package",
+                couleur: NEUTRE.couleur,
+                type: "DEPENSE",
+            },
             regroupees: petites.map(segment),
         },
     ];
@@ -652,12 +656,12 @@ const libelleSoldeComptes = computed(() =>
 
 .heros {
     background: var(--vert-900);
-    color: #ffffff;
+    color: var(--blanc);
     box-shadow: none;
 }
 
 .heros .intitule {
-    color: #b9d6c6;
+    color: var(--sur-sombre-doux);
 }
 
 .heros .valeur {
@@ -872,7 +876,7 @@ const libelleSoldeComptes = computed(() =>
 
 .ligne-autres:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px #1b5c4226;
+    box-shadow: var(--halo-focus);
 }
 
 .lien-detail {
