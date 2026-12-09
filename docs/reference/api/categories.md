@@ -35,7 +35,7 @@ La catégorie sert aux totaux du tableau de bord ; son type (`DEPENSE` ou `REVEN
 
 ## `GET /categories`
 
-**200** : liste de `DtoCategorie`, fournies et personnelles, masquées et archivées comprises. Elle est triée par type, puis par nom.
+**200** : liste de `DtoCategorie`, fournies et personnelles, masquées et archivées comprises. Elle est triée par type, puis par nom dans l'ordre alphabétique français.
 
 ## `POST /categories`
 
