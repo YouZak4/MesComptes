@@ -12,7 +12,11 @@ const auth = useAuthStore();
     <RouterView />
     <!-- Saisie rapide accessible depuis tous les écrans connectés -->
     <SaisieRapideComponent
-        v-if="auth.isAuthenticated && route.meta.requiresAuth"
+        v-if="
+            auth.isAuthenticated &&
+            route.meta.requiresAuth &&
+            !route.meta.sansSaisieRapide
+        "
     />
     <NotificationComponent />
 </template>

@@ -5,7 +5,7 @@ import { comptesService } from "@/services/comptesService.ts";
 import { useReferentiels } from "@/composables/useReferentiels.ts";
 import { useNotificationStore } from "@/stores/notification";
 import { useSaisieStore } from "@/stores/saisie";
-import { Pencil, Receipt, Repeat, SearchX, Trash } from "@lucide/vue";
+import { FileUp, Pencil, Receipt, Repeat, SearchX, Trash } from "@lucide/vue";
 import EnTeteComponent from "@/components/EnTeteComponent.vue";
 import LigneOperationComponent from "@/components/LigneOperationComponent.vue";
 import SelecteurPeriodeComponent from "@/components/SelecteurPeriodeComponent.vue";
@@ -354,14 +354,29 @@ async function repeter(op: Operation) {
                         {{ formatDateLongue(periode.dateFin) }}
                     </p>
                 </div>
-                <SelecteurPeriodeComponent
-                    :precedente="periodePrecedente !== null"
-                    :suivante="periodeSuivante !== null"
-                    :en-cours="periodeEnCours"
-                    @precedente="allerALaPeriode(periodePrecedente)"
-                    @suivante="allerALaPeriode(periodeSuivante)"
-                    @courante="allerALaPeriodeCourante"
-                />
+                <div class="outils-page">
+                    <SelecteurPeriodeComponent
+                        :precedente="periodePrecedente !== null"
+                        :suivante="periodeSuivante !== null"
+                        :en-cours="periodeEnCours"
+                        @precedente="allerALaPeriode(periodePrecedente)"
+                        @suivante="allerALaPeriode(periodeSuivante)"
+                        @courante="allerALaPeriodeCourante"
+                    />
+                    <RouterLink
+                        :to="{
+                            name: 'import',
+                            query:
+                                compteId !== undefined
+                                    ? { compte: compteId }
+                                    : {},
+                        }"
+                        class="btn btn-secondaire"
+                    >
+                        <FileUp aria-hidden="true" />
+                        Importer un relevé
+                    </RouterLink>
+                </div>
             </div>
 
             <!-- Filtres -->
@@ -370,7 +385,7 @@ async function repeter(op: Operation) {
                     v-model="texteRecherche"
                     type="search"
                     class="recherche"
-                    placeholder="Rechercher un libellé ou une note"
+                    placeholder="Rechercher un libellé, une note, un texte de la banque"
                     aria-label="Rechercher"
                     @input="surRecherche"
                 />
@@ -568,6 +583,13 @@ async function repeter(op: Operation) {
 
 .filtres select {
     flex: 0 1 200px;
+}
+
+.outils-page {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
 }
 
 .resume {

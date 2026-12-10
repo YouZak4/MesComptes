@@ -2,19 +2,17 @@
 
 Légende et autres campagnes : [cahier de test](../cahier-de-test.md).
 
-Changements testés : lot 1 de l'[import des relevés OFX](../../explanation/import-releves-bancaires.md). Migration `V4` (numéro bancaire du compte, identifiant et libellé bancaires de l'opération) ; lecteur `LecteurOfx` ; routes `POST /imports/analyse` et `POST /imports` ; numéro bancaire dans `/comptes` ; libellé bancaire dans `/operations` et son filtre `q` ; fichiers reçus limités à 1 Mo et gardés en mémoire (`MultipartConfig`). Risque d'effet de bord : saisie et modification des opérations, modification des comptes, soldes, tableau de bord, création des périodes.
+Changements testés : lot 1 de l'[import des relevés OFX](../../explanation/import-releves-bancaires.md). Back : migration `V4` (numéro bancaire du compte, identifiant et libellé bancaires de l'opération) ; lecteur `LecteurOfx` ; routes `POST /imports/analyse` et `POST /imports` ; numéro bancaire dans `/comptes` ; libellé bancaire dans `/operations` et son filtre `q` ; fichiers reçus limités à 1 Mo et gardés en mémoire (`MultipartConfig`). Front : écran « Importer un relevé » (`/import`), bouton d'accès dans Opérations et sur chaque compte de Réglages, numéro bancaire dans le formulaire des comptes, libellé bancaire dans la liste des opérations et dans sa recherche. Risque d'effet de bord : saisie et modification des opérations, modification des comptes, soldes, tableau de bord, création des périodes, en-tête de l'écran Opérations.
 
-Environnement : Java 21.0.13, PostgreSQL 16, base neuve (migrations V1 à V4). Back lancé sur la branche (`java -cp`, avec `spring-boot-devtools` sur le chemin de classes, comme en développement). Appels faits avec `curl` et un jeton obtenu par `POST /auth/login`. Deux utilisateurs de test créés en base, avec deux comptes « Compte courant » et « Livret » pour le premier. Relevés : les fichiers fabriqués de `back/src/test/resources/ofx/` (données inventées).
-
-Partie front : ⏳ à faire avec l'écran d'import.
+Environnement : Java 21.0.13, PostgreSQL 16, base neuve (migrations V1 à V4), Node 22.23 (le projet demande Node 26 : seule version disponible sur le poste de test), pnpm 11.23. Back lancé sur la branche (`java -cp`, avec `spring-boot-devtools` sur le chemin de classes, comme en développement). Appels faits avec `curl` et un jeton obtenu par `POST /auth/login`. Deux utilisateurs de test créés en base, avec deux comptes « Compte courant » et « Livret » pour le premier. Relevés : les fichiers fabriqués de `back/src/test/resources/ofx/` (données inventées). Front lancé par `pnpm vite --port 5555`, piloté par Playwright (Chromium sans interface), fenêtre 1280 × 900 puis 390 × 844.
 
 ## Contrôles automatiques
 
 | Contrôle | Résultat |
 |---|---|
 | `./mvnw test` (back) | ✅ 143 tests, 0 échec (101 avant la branche : 12 tests du lecteur, 30 tests d'API ajoutés) |
-| `pnpm test` | ⏳ partie front |
-| `pnpm lint`, `pnpm build` | ⏳ partie front |
+| `pnpm test` | ✅ 135 tests (121 avant la branche : 9 tests de `utils/import.ts`, 4 de `LigneImportComponent`, 1 de `useReferentiels`) |
+| `pnpm lint`, `pnpm build` | ✅ |
 | `docs/reference/api/openapi.json` | ✅ régénéré : `/imports`, `/imports/analyse`, `numeroBancaire`, `libelleBancaire` |
 | markdownlint | ✅ 0 erreur sur les fichiers modifiés |
 
@@ -46,13 +44,35 @@ Les numéros entre parenthèses renvoient aux [critères de réussite du lot 1](
 | 20 | `PUT /comptes/{id}` | Sans `numeroBancaire` ; puis le numéro d'un autre compte | Numéro gardé ; 409 | Gardé ; 409 « Le compte « Compte courant » a déjà ce numéro bancaire. » | ✅ |
 | 21 | `GET /operations` | En tant que l'autre utilisateur | Liste vide | `[]` | ✅ |
 
+### Partie front
+
+| # | Écran / route | Étapes | Attendu | Obtenu | Résultat |
+|---|---|---|---|---|---|
+| 22 | `/operations` | Bouton « Importer un relevé » | Ouvre `/import` (avec le compte filtré s'il y en a un) | Conforme | ✅ |
+| 23 | `/import` | Déposer le relevé OFX 1, numéro inconnu | Encart « Ce relevé n'est rattaché à aucun de vos comptes » ; bouton d'import désactivé | Conforme | ✅ |
+| 24 | `/import` | Choisir « Compte courant » | Analyse relancée ; 5 lignes ; ligne « VIR » décochée avec « Virement ? » ; « Reconnaître ce relevé la prochaine fois » coché ; pied « 814,53 € de dépenses · 2 100,00 € de revenus », « Importer 4 opérations » | Conforme | ✅ |
+| 25 | `/import` | Catégorie « Courses » sur une ligne, libellé nouveau « Café du matin » sur une autre, filtre « À compléter » | 3 lignes à compléter (loyer, virement, salaire) | 3 lignes | ✅ |
+| 26 | `/import` | « Importer 4 opérations » | Récapitulatif « 4 opérations importées sur « Compte courant » », 1 ligne décochée | Conforme | ✅ |
+| 27 | `/operations` | « Voir les opérations » | Période de septembre filtrée sur le compte ; libellé « Café du matin » créé ; libellés bancaires sous chaque opération | Conforme | ✅ |
+| 28 | `/import` | Déposer le même relevé en OFX 2 | « Compte reconnu par son numéro bancaire » ; 4 « Déjà importée » grisées ; seule la ligne « VIR » reste, décochée : « Aucune opération à importer » | Conforme | ✅ |
+| 29 | `/import` | Déposer le relevé à deux comptes | Message du back affiché, on reste sur le dépôt | « Ce fichier contient plusieurs comptes. Exportez un compte à la fois. » | ✅ |
+| 30 | `/reglages` | Bouton d'import du Livret, puis un relevé | `?compte=` du Livret, compte présélectionné | Conforme | ✅ |
+| 31 | `/import` | Actions groupées : catégorie « Courses » puis libellé existant « Supermarché » (autocomplétion) sur les lignes cochées | « 3 lignes modifiées » deux fois ; chaque ligne en Courses / Supermarché ; import des 3 | Conforme | ✅ |
+| 32 | `/import` | Relevé dont le numéro est mémorisé sur un autre compte, ouvert depuis le Livret | Avertissement, pas de case « Reconnaître » | Conforme après correction (voir le bilan) | ✅ |
+| 33 | `/reglages` | Modifier le Livret avec le numéro du Compte courant, puis « fr76 1234 » | Erreur affichée dans le formulaire ; puis « N° FR761234 » | « Le compte « Compte courant » a déjà ce numéro bancaire. » ; puis conforme | ✅ |
+| 34 | `/import` | Fenêtre de 390 px de large | Lignes, classement et pied lisibles, sur une colonne | Conforme | ✅ |
+| 35 | `/import` | Libellé bancaire `<b>VIR</b> DUPONT` (test de composant) | Affiché en texte | Aucune balise interprétée | ✅ |
+
 ## Bilan
 
 Aucune régression constatée sur la saisie, les comptes, les soldes et le tableau de bord.
 
-Deux défauts trouvés pendant la campagne et corrigés sur la branche :
+Trois défauts trouvés pendant la campagne et corrigés sur la branche :
 
 - Le message d'erreur d'une ligne reprenait son libellé bancaire. Avec `spring-boot-devtools`, Spring écrit chaque exception gérée dans le journal (« Resolved […] ») : le libellé s'y retrouvait. Le message nomme maintenant la ligne par sa date et son montant.
 - Tomcat écrit par défaut chaque fichier reçu dans un dossier temporaire. `MultipartConfig` fixe le seuil d'écriture au-dessus de la taille maximale : le relevé reste en mémoire.
+- Un relevé ouvert sur un compte alors que son numéro est mémorisé sur un autre proposait « Reconnaître ce relevé la prochaine fois », et l'import échouait sur un 409. L'écran avertit maintenant et ne propose plus de mémoriser le numéro.
+
+Choix validé avec Romain : le bouton « Nouvelle opération » n'est pas affiché sur l'écran d'import (`meta.sansSaisieRapide` de la route), et le pied de l'écran de vérification (totaux et « Importer ») est collant en bas de la fenêtre. Vérifié : aucun bouton « Nouvelle opération » sur `/import`, toujours présent sur `/operations` ; le pied reste visible en descendant dans la liste.
 
 Données de test : base de la campagne locale au poste de test, non conservée.

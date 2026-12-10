@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-11-25
+derniere_relecture: 2026-12-10
 ---
 
 # Architecture du front
@@ -23,12 +23,24 @@ flowchart LR
 |---|---|
 | `views/` | Écrans routés, nommés `xxxView.vue` (camelCase) |
 | `components/` | Composants nommés `XxxComponent.vue` ; sous-dossiers `reglages/`, `assistant/` |
-| `services/` | Appels HTTP : `api.ts` (instance axios, JWT, gestion du 401), `comptesService.ts`, `utilisateurService.ts` |
+| `services/` | Appels HTTP : `api.ts` (instance axios, JWT, gestion du 401), `comptesService.ts`, `utilisateurService.ts`, `importService.ts` (analyse et import d'un relevé OFX) |
 | `stores/` | Stores Pinia en syntaxe setup (`defineStore("nom", () => { … })`) |
 | `composables/` | `useReferentiels` : comptes, catégories et libellés partagés entre les écrans |
-| `types/` | Types TypeScript alignés sur les DTO du back |
-| `utils/` | Formatage (`format.ts`), messages d'erreur (`erreurs.ts`), validation (`validation.ts`)… |
+| `types/` | Types TypeScript alignés sur les DTO du back (`comptes.ts`, `utilisateur.ts`, `imports.ts`) |
+| `utils/` | Formatage (`format.ts`), messages d'erreur (`erreurs.ts`), validation (`validation.ts`), lignes de l'écran d'import (`import.ts`)… |
 | `styles/` | `theme.css` : variables CSS de la charte « Sapin » |
+
+## Import d'un relevé
+
+L'écran `importView.vue` (route `/import`, `?compte=` pour présélectionner un compte) suit les trois temps de l'[import des relevés](../../explanation/import-releves-bancaires.md) :
+
+1. **Fichier** : le relevé est envoyé à `POST /imports/analyse`. Le fichier reste dans le navigateur : si l'utilisateur change de compte, il est renvoyé pour une nouvelle analyse, qui repère les lignes déjà importées sur ce compte. Le classement déjà choisi pour une ligne est gardé.
+2. **Vérification** : une ligne par opération (`LigneImportComponent.vue`), avec sa case, ses badges, sa catégorie et son libellé. Filtre « À compléter » (lignes encore en « Autres dépenses » ou « Autres revenus », sans libellé) et actions groupées sur les lignes cochées affichées. Les règles (totaux, actions groupées, lignes envoyées) sont dans `utils/import.ts`, testées seules.
+3. **Récapitulatif** : opérations créées et lignes écartées, avec un lien vers la période des opérations importées.
+
+Sur cet écran, le pied (totaux et bouton « Importer ») est collant, et le bouton « Nouvelle opération » n'est pas affiché : la route porte `meta.sansSaisieRapide`, lu par `App.vue`.
+
+Un libellé tapé qui n'existe pas encore est créé avec la catégorie de sa ligne, juste avant l'import. Le libellé bancaire s'affiche toujours en texte, jamais par `v-html`.
 
 ## Appels à l'API
 

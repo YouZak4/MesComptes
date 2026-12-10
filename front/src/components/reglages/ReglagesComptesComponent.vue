@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { Archive, CircleAlert, Pencil, Plus } from "@lucide/vue";
+import { Archive, CircleAlert, FileUp, Pencil, Plus } from "@lucide/vue";
 import ChampDateComponent from "@/components/ChampDateComponent.vue";
 import { vFocus } from "@/directives/focus.ts";
 import { comptesService } from "@/services/comptesService.ts";
@@ -62,6 +62,8 @@ const enEdition = ref<number | "nouveau" | null>(null);
 const nom = ref("");
 const soldeTexte = ref("");
 const dateSolde = ref(versIso(new Date()));
+// Numéro du compte à la banque : reconnaît ses relevés importés. Vide : aucun
+const numeroBancaire = ref("");
 const erreurFormulaire = ref<string | null>(null);
 const enregistrementEnCours = ref(false);
 
@@ -70,6 +72,7 @@ function ouvrirAjout() {
     nom.value = "";
     soldeTexte.value = "0";
     dateSolde.value = versIso(new Date());
+    numeroBancaire.value = "";
     erreurFormulaire.value = null;
 }
 
@@ -78,6 +81,7 @@ function ouvrirModification(compte: Compte) {
     nom.value = compte.nom;
     soldeTexte.value = versTexte(compte.soldeInitial);
     dateSolde.value = compte.dateSoldeInitial;
+    numeroBancaire.value = compte.numeroBancaire ?? "";
     erreurFormulaire.value = null;
 }
 
@@ -101,6 +105,8 @@ async function enregistrer() {
             soldeInitial,
             dateSoldeInitial: dateSolde.value,
             archive: false,
+            // Vide : le numéro est retiré
+            numeroBancaire: numeroBancaire.value.trim(),
         };
         if (enEdition.value === "nouveau") {
             await comptesService.creerCompte(valeurs);
@@ -217,6 +223,17 @@ async function desarchiver(compte: Compte) {
                         v-model="dateSolde"
                         label="Au"
                     />
+                    <label class="champ">
+                        N° bancaire
+                        <input
+                            v-model="numeroBancaire"
+                            type="text"
+                            maxlength="50"
+                            autocomplete="off"
+                            placeholder="Facultatif"
+                            title="Numéro du compte sur vos relevés : il les rattache tout seuls à ce compte lors d'un import"
+                        />
+                    </label>
                     <div class="actions">
                         <button
                             type="submit"
@@ -251,6 +268,9 @@ async function desarchiver(compte: Compte) {
                             Solde initial
                             {{ formatMontant(compte.soldeInitial) }} au
                             {{ formatDateLongue(compte.dateSoldeInitial) }}
+                            <template v-if="compte.numeroBancaire">
+                                · N° {{ compte.numeroBancaire }}
+                            </template>
                         </span>
                     </div>
                     <span
@@ -282,6 +302,18 @@ async function desarchiver(compte: Compte) {
                         </button>
                     </div>
                     <div v-else class="actions">
+                        <RouterLink
+                            v-if="!compte.archive"
+                            :to="{
+                                name: 'import',
+                                query: { compte: compte.id },
+                            }"
+                            class="btn btn-icone"
+                            title="Importer un relevé de ce compte"
+                            aria-label="Importer un relevé"
+                        >
+                            <FileUp aria-hidden="true" />
+                        </RouterLink>
                         <button
                             type="button"
                             class="btn btn-icone"
@@ -347,6 +379,17 @@ async function desarchiver(compte: Compte) {
                 v-model="dateSolde"
                 label="Au"
             />
+            <label class="champ">
+                N° bancaire
+                <input
+                    v-model="numeroBancaire"
+                    type="text"
+                    maxlength="50"
+                    autocomplete="off"
+                    placeholder="Facultatif"
+                    title="Numéro du compte sur vos relevés : il les rattache tout seuls à ce compte lors d'un import"
+                />
+            </label>
             <div class="actions">
                 <button
                     type="submit"
