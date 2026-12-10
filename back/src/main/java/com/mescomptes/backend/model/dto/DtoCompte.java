@@ -20,4 +20,6 @@ public class DtoCompte {
     private BigDecimal solde;
     // Compte de la dernière opération saisie : proposé par défaut à la saisie
     private boolean dernierUtilise;
+    // Numéro du compte à la banque, pour reconnaître ses relevés importés ; null si non renseigné
+    private String numeroBancaire;
 }

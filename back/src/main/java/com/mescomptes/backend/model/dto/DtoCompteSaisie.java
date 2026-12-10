@@ -22,4 +22,7 @@ public class DtoCompteSaisie {
     private LocalDate dateSoldeInitial;
     // Ignoré à la création. En modification : true archive, false désarchive, absent (null) garde l'état actuel
     private Boolean archive;
+    // Numéro du compte à la banque (relevés OFX). Absent (null) : inchangé ; vide : retiré
+    @Size(max = 50, message = "Le numéro bancaire ne doit pas dépasser 50 caractères.")
+    private String numeroBancaire;
 }

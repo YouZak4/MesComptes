@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-11-25
+derniere_relecture: 2026-12-10
 ---
 
 # Opérations
@@ -26,7 +26,8 @@ Une opération est une dépense ou un revenu sur un compte, à une date. Son typ
   "categorieId": 2,
   "libelleId": 15,
   "note": "courses de la semaine",
-  "recurrenceId": null
+  "recurrenceId": null,
+  "libelleBancaire": null
 }
 ```
 
@@ -35,6 +36,7 @@ Une opération est une dépense ou un revenu sur un compte, à une date. Son typ
 | `montant` | Toujours positif : `type` donne le sens |
 | `libelleId`, `note` | Facultatifs (`null`) |
 | `recurrenceId` | Renseigné si l'opération a été générée par une [récurrence](recurrences.md) |
+| `libelleBancaire` | Texte de la banque, renseigné si l'opération vient d'un [relevé importé](imports.md) ; ne se modifie pas |
 
 ## `GET /operations`
 
@@ -46,7 +48,7 @@ Filtres facultatifs et combinables, en paramètres de requête :
 | `compteId` | Opérations de ce compte |
 | `categorieId` | Opérations de cette catégorie |
 | `libelleId` | Opérations de ce libellé |
-| `q` | Texte contenu dans la note ou le nom du libellé, sans tenir compte des majuscules |
+| `q` | Texte contenu dans la note, le nom du libellé ou le libellé bancaire, sans tenir compte des majuscules |
 
 ```text
 GET /api/operations?periodeId=7&categorieId=2&q=courses
@@ -80,7 +82,7 @@ Ici, la catégorie est celle de « Netflix » et la date est aujourd'hui. Si la 
 Mêmes champs que la création. Modifier une opération générée par une récurrence ne change qu'elle : le mois où la facture est à 17,99 € au lieu de 20,17 €.
 
 - **200** : `DtoOperation` modifiée.
-- **422** : comme à la création, ou date déplacée sur un jour où sa récurrence a déjà une opération.
+- **422** : comme à la création, date déplacée sur un jour où sa récurrence a déjà une opération, ou opération importée déplacée vers un compte où la même ligne de relevé est déjà importée.
 
 ## `POST /operations/{id}/repeter`
 

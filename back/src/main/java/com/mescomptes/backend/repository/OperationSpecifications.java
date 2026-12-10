@@ -36,7 +36,7 @@ public final class OperationSpecifications {
     }
 
     /**
-     * Texte contenu dans la note ou le nom du libellé, sans tenir compte de la casse.
+     * Texte contenu dans la note, le nom du libellé ou le libellé bancaire, sans tenir compte de la casse.
      *
      * @param motif texte normalisé, avec % et _ échappés par \
      */
@@ -46,7 +46,8 @@ public final class OperationSpecifications {
             String like = "%" + motif + "%";
             return cb.or(
                     cb.like(cb.lower(root.get("note")), like, '\\'),
-                    cb.like(libelle.get("nomNormalise"), like, '\\'));
+                    cb.like(libelle.get("nomNormalise"), like, '\\'),
+                    cb.like(cb.lower(root.get("libelleBancaire")), like, '\\'));
         };
     }
 }

@@ -1,10 +1,10 @@
 ---
-derniere_relecture: 2026-11-25
+derniere_relecture: 2026-12-10
 ---
 
 # API REST de MesComptes
 
-L'API expose 40 routes sous `/api` (port 8085 en local). Elles exigent toutes un JWT, sauf l'inscription et la connexion, et ne renvoient que les données de l'utilisateur connecté.
+L'API expose 42 routes sous `/api` (port 8085 en local). Elles exigent toutes un JWT, sauf l'inscription et la connexion, et ne renvoient que les données de l'utilisateur connecté.
 
 Deux sources décrivent l'API :
 
@@ -25,6 +25,7 @@ Deux sources décrivent l'API :
 | [Opérations](operations.md) | `/operations` |
 | [Récurrences](recurrences.md) | `/recurrences` |
 | [Tableau de bord](tableau-de-bord.md) | `/tableau-de-bord` |
+| [Imports](imports.md) | Import de relevés bancaires OFX (`/imports`) |
 
 ## Conventions
 
@@ -87,6 +88,7 @@ Toutes les erreurs ont le même corps (`DtoApiError`) :
 | 403 | `ACCESS_DENIED` | Utilisateur connecté sans le rôle requis (aucune route ne l'exige pour l'instant). |
 | 404 | `RESOURCE_NOT_FOUND` | Ressource inexistante ou d'un autre utilisateur. |
 | 409 | `RESOURCE_ALREADY_EXISTS` | Nom déjà pris, adresse ou identifiant pris entre-temps. |
+| 413 | `FILE_TOO_LARGE` | Fichier envoyé de plus de 1 Mo, refusé avant d'être lu. |
 | 422 | `BUSINESS_RULE_VIOLATION` | Règle métier : élément archivé ou fourni, dates incohérentes, mot de passe actuel faux… |
 | 429 | `TOO_MANY_REQUESTS` | Nouveau code demandé avant la fin du délai de renvoi (60 s). |
 | 500 | `SERVER_ERROR` | Erreur inattendue. |

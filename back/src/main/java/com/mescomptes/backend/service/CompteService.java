@@ -1,5 +1,6 @@
 package com.mescomptes.backend.service;
 
+import com.mescomptes.backend.exception.AlreadyExist;
 import com.mescomptes.backend.exception.ResourceNotFoundException;
 import com.mescomptes.backend.model.dto.DtoCompte;
 import com.mescomptes.backend.model.dto.DtoCompteSaisie;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -67,6 +69,7 @@ public class CompteService {
         Compte compte = new Compte();
         compte.setUtilisateur(utilisateurRepository.getReferenceById(utilisateurId));
         appliquer(compte, dto);
+        if (dto.getNumeroBancaire() != null) memoriserNumeroBancaire(utilisateurId, compte, dto.getNumeroBancaire());
         compte.setArchive(false);
         return versDto(compteRepository.save(compte), BigDecimal.ZERO);
     }
@@ -84,6 +87,7 @@ public class CompteService {
         Compte compte = trouver(utilisateurId, id);
         appliquer(compte, dto);
         if (dto.getArchive() != null) compte.setArchive(dto.getArchive());
+        if (dto.getNumeroBancaire() != null) memoriserNumeroBancaire(utilisateurId, compte, dto.getNumeroBancaire());
         return relire(utilisateurId, id);
     }
 
@@ -129,6 +133,37 @@ public class CompteService {
                 .orElseThrow(() -> new ResourceNotFoundException(COMPTE_INTROUVABLE));
     }
 
+    /**
+     * Enregistre le numéro bancaire d'un compte, qui servira à reconnaître ses relevés. Un numéro vide le retire.
+     *
+     * @param utilisateurId  id de l'utilisateur connecté
+     * @param compte         compte de l'utilisateur
+     * @param numeroBancaire numéro saisi ou lu dans un relevé (espaces ignorés)
+     * @throws AlreadyExist si un autre compte de l'utilisateur a déjà ce numéro
+     */
+    @Transactional
+    public void memoriserNumeroBancaire(UUID utilisateurId, Compte compte, String numeroBancaire) {
+        String numero = normaliserNumeroBancaire(numeroBancaire);
+        if (numero != null) {
+            compteRepository.findByUtilisateurIdAndNumeroBancaire(utilisateurId, numero)
+                    .filter(autre -> !autre.getId().equals(compte.getId()))
+                    .ifPresent(autre -> {
+                        throw new AlreadyExist("Le compte « " + autre.getNom() + " » a déjà ce numéro bancaire.");
+                    });
+        }
+        compte.setNumeroBancaire(numero);
+    }
+
+    /**
+     * Forme comparable d'un numéro bancaire : sans espaces, en majuscules ; null s'il est vide.
+     * « 0001 2345 678 » saisi dans Réglages correspond ainsi à l'ACCTID « 00012345678 » d'un relevé.
+     */
+    public static String normaliserNumeroBancaire(String numero) {
+        if (numero == null) return null;
+        String sansEspaces = numero.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        return sansEspaces.isEmpty() ? null : sansEspaces;
+    }
+
     // Relit le compte avec son solde, la date du solde initial ayant pu changer
     private DtoCompte relire(UUID utilisateurId, Long id) {
         compteRepository.flush();
@@ -146,6 +181,6 @@ public class CompteService {
 
     private DtoCompte versDto(Compte compte, BigDecimal mouvements) {
         return new DtoCompte(compte.getId(), compte.getNom(), compte.getSoldeInitial(), compte.getDateSoldeInitial(),
-                compte.isArchive(), compte.getSoldeInitial().add(mouvements), false);
+                compte.isArchive(), compte.getSoldeInitial().add(mouvements), false, compte.getNumeroBancaire());
     }
 }

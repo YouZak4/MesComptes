@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -59,4 +60,10 @@ public interface OperationRepository extends JpaRepository<Operation, Long>, Jpa
     boolean existsByCategorieId(Long categorieId);
 
     boolean existsByLibelleId(Long libelleId);
+
+    boolean existsByCompteIdAndIdentifiantBancaireAndIdNot(Long compteId, String identifiantBancaire, Long id);
+
+    // Identifiants des lignes de relevé déjà importées sur un compte, pour écarter les doublons
+    @Query("SELECT o.identifiantBancaire FROM Operation o WHERE o.compte.id = :compteId AND o.identifiantBancaire IN :identifiants")
+    List<String> identifiantsBancairesExistants(@Param("compteId") Long compteId, @Param("identifiants") Collection<String> identifiants);
 }

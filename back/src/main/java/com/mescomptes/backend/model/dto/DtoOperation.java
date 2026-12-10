@@ -23,4 +23,6 @@ public class DtoOperation {
     private String note;
     // Renseigné si l'opération a été générée par une récurrence
     private Long recurrenceId;
+    // Texte de la banque, si l'opération vient d'un relevé importé
+    private String libelleBancaire;
 }

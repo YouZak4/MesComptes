@@ -15,4 +15,7 @@ public interface CompteRepository extends JpaRepository<Compte, Long> {
     List<Compte> findByUtilisateurIdAndArchiveFalseOrderByNom(UUID utilisateurId);
 
     Optional<Compte> findByIdAndUtilisateurId(Long id, UUID utilisateurId);
+
+    // Compte reconnu par son numéro bancaire (import de relevé)
+    Optional<Compte> findByUtilisateurIdAndNumeroBancaire(UUID utilisateurId, String numeroBancaire);
 }

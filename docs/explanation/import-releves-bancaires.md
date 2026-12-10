@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-12-09
+derniere_relecture: 2026-12-10
 ---
 
 # Import de relevés bancaires (OFX)
@@ -215,7 +215,7 @@ Indicatif : la référence ([objets du back](../reference/back/objets-back.md), 
 | `POST /imports` | Reçoit le compte et les lignes retenues (identifiant, date, montant, libellé bancaire, catégorie, libellé, rapprochement) ; crée ou rapproche en une transaction ; renvoie le récapitulatif. |
 | `GET/POST/PUT/DELETE /regles-import` | Lot 3 : gestion des règles de classement |
 
-**Back** : un paquet `importation` (`import` est un mot réservé en Java) avec un lecteur OFX sans dépendance à Spring, testé seul sur des fichiers de test, et un `ImportService`. Le lecteur produit des lignes brutes ; les règles métier (doublons, rapprochement, propositions) restent dans le service.
+**Back** : un paquet `importation` (`import` est un mot réservé en Java) avec le lecteur `LecteurOfx`, sans dépendance à Spring et testé seul sur des fichiers de test, et un `ImportService` dans `service/`. Le lecteur produit des lignes brutes ; les règles métier (doublons, rapprochement, propositions) restent dans le service. Le lecteur n'est pas un parseur XML : un seul lecteur de balises tolérant sert pour l'OFX 1 et l'OFX 2, et n'interprète ni DTD ni entité, ce qui écarte le XXE par construction. Routes livrées au lot 1 : [référence de l'API](../reference/api/imports.md).
 
 **Front** : un écran `ImportView.vue`, un service `importService.ts`, un composant de ligne. Les libellés bancaires s'affichent en texte, jamais par `v-html`.
 
