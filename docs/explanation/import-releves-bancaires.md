@@ -53,7 +53,7 @@ Observations sur ce fichier, qui guident les règles :
 
 - `DTUSER` existe mais vaut toujours `DTPOSTED`. La vraie date d'un paiement par carte n'apparaît que dans le libellé (« … 21/08 CARTE »), à la manière de cette banque.
 - Le libellé du CSV de la même banque est complet (« … 21/08 CARTE X258 »), celui de l'OFX est tronqué : l'OFX reste préférable pour ses identifiants, ses dates et son montant signé.
-- Les `FITID` sont tous différents. Leur stabilité d'un export à l'autre reste à vérifier en exportant deux fois la même période.
+- Les `FITID` sont tous différents et **stables** : trois exports de la même période, faits le 2026-12-09 et deux fois le 2026-12-10, donnent les mêmes 73 identifiants. Seuls `DTSERVER` et `TRNUID` (date de l'export) changent.
 
 Ce qui peut varier d'une banque à l'autre, et que le lecteur doit accepter : la version (1.x ou 2.x), l'encodage (Windows-1252 ou UTF-8), les balises fermantes absentes en OFX 1, les dates avec heure et fuseau (`20260825120000[+1:CET]`), la présence de `MEMO`, une virgule comme séparateur décimal.
 
@@ -282,4 +282,4 @@ Questions de départ tranchées par Romain le 2026-12-09.
 | 6 | Écart de date du rapprochement ([règle 8](#8-rapprochement-avec-les-opérations-existantes-lot-2)) | 5 jours |
 | 7 | Fichier à plusieurs comptes ([règle 2](#2-rattachement-au-compte)) | Un import par compte ; un fichier à plusieurs comptes est refusé |
 
-Reste à vérifier : la stabilité des `FITID` de sa banque, en exportant deux fois le même mois et en comparant les deux fichiers.
+Vérifié le 2026-12-10 : les `FITID` de sa banque sont stables d'un export à l'autre (voir [Ce que contient un relevé OFX](#ce-que-contient-un-relevé-ofx)).
