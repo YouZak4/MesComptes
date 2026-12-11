@@ -33,6 +33,10 @@ public final class OperationSpecifications {
         return (root, query, cb) -> cb.equal(root.get("categorie").get("id"), categorieId);
     }
 
+    public static Specification<Operation> cotesDeVirement() {
+        return (root, query, cb) -> cb.isNotNull(root.get("virement"));
+    }
+
     public static Specification<Operation> avecLeLibelle(Long libelleId) {
         return (root, query, cb) -> cb.equal(root.get("libelle").get("id"), libelleId);
     }

@@ -1,10 +1,12 @@
 ---
-derniere_relecture: 2026-12-10
+derniere_relecture: 2026-12-11
 ---
 
 # Opérations
 
 Une opération est une dépense ou un revenu sur un compte, à une date. Son type n'est pas saisi : il est déduit de sa catégorie. Sa période n'est pas enregistrée non plus : elle se déduit de sa date.
+
+Une opération peut aussi être un **côté de [virement](virements.md)** : la sortie (`DEPENSE`) ou l'entrée (`REVENU`) d'un virement entre deux comptes de l'utilisateur. Elle n'a alors ni catégorie ni libellé (voir [Côtés de virement](#côtés-de-virement)).
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -27,7 +29,9 @@ Une opération est une dépense ou un revenu sur un compte, à une date. Son typ
   "libelleId": 15,
   "note": "courses de la semaine",
   "recurrenceId": null,
-  "libelleBancaire": null
+  "libelleBancaire": null,
+  "virementId": null,
+  "compteLie": null
 }
 ```
 
@@ -37,6 +41,9 @@ Une opération est une dépense ou un revenu sur un compte, à une date. Son typ
 | `libelleId`, `note` | Facultatifs (`null`) |
 | `recurrenceId` | Renseigné si l'opération a été générée par une [récurrence](recurrences.md) |
 | `libelleBancaire` | Texte de la banque, renseigné si l'opération vient d'un [relevé importé](imports.md) ; ne se modifie pas |
+| `categorieId` | `null` pour un côté de virement |
+| `virementId` | Renseigné si l'opération est un côté de [virement](virements.md) |
+| `compteLie` | Côté de virement : l'autre compte (`{ "id": 5, "nom": "Livret A" }`), pour afficher « Vers Livret A » ou « Depuis Compte courant » ; `null` sinon |
 
 ## `GET /operations`
 
@@ -49,6 +56,7 @@ Filtres facultatifs et combinables, en paramètres de requête :
 | `categorieId` | Opérations de cette catégorie |
 | `libelleId` | Opérations de ce libellé |
 | `q` | Texte contenu dans la note, le nom du libellé ou le libellé bancaire, sans tenir compte des majuscules |
+| `virements` | `true` : seulement les côtés de virement |
 
 ```text
 GET /api/operations?periodeId=7&categorieId=2&q=courses
@@ -93,8 +101,17 @@ Mêmes champs que la création. Modifier une opération générée par une récu
 | `frequence` (facultatif) | `MENSUELLE` (par défaut) ou `ANNUELLE` |
 
 - **201** : la récurrence créée (`DtoRecurrence`).
-- **422** : l'opération fait déjà partie d'une récurrence.
+- **422** : l'opération fait déjà partie d'une récurrence, ou c'est un côté de virement (les virements récurrents arrivent plus tard).
 
 ## `DELETE /operations/{id}`
 
-**204** : opération supprimée. Une opération générée par une récurrence n'est pas recréée.
+**204** : opération supprimée. Une opération générée par une récurrence n'est pas recréée. Supprimer un côté de virement supprime le virement entier.
+
+## Côtés de virement
+
+Un côté de [virement](virements.md) se lit et se modifie comme une opération, avec ces différences :
+
+- `PUT /operations/{id}` change le compte, la date et la note de **ce côté seulement**. Le montant est celui du virement : il change aussi l'autre côté. `categorieId` et `libelleId` doivent rester vides (sinon **422** : il faut d'abord [dissocier](virements.md#post-virementsiddissocier) le virement). Le compte reste différent de celui de l'autre côté et non archivé (**422**).
+- `DELETE /operations/{id}` supprime les deux côtés et le virement.
+- `POST /operations/{id}/repeter` est refusé (**422**).
+- Les côtés de virement ne comptent pas dans les revenus, les dépenses ni les totaux par catégorie, mais comptent dans le solde de leur compte.

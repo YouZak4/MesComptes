@@ -64,6 +64,8 @@ const soldeTexte = ref("");
 const dateSolde = ref(versIso(new Date()));
 // Numéro du compte à la banque : reconnaît ses relevés importés. Vide : aucun
 const numeroBancaire = ref("");
+// Livret, PEA, assurance vie : les virements vers ce compte comptent dans « Mis de côté »
+const epargne = ref(false);
 const erreurFormulaire = ref<string | null>(null);
 const enregistrementEnCours = ref(false);
 
@@ -73,6 +75,7 @@ function ouvrirAjout() {
     soldeTexte.value = "0";
     dateSolde.value = versIso(new Date());
     numeroBancaire.value = "";
+    epargne.value = false;
     erreurFormulaire.value = null;
 }
 
@@ -82,6 +85,7 @@ function ouvrirModification(compte: Compte) {
     soldeTexte.value = versTexte(compte.soldeInitial);
     dateSolde.value = compte.dateSoldeInitial;
     numeroBancaire.value = compte.numeroBancaire ?? "";
+    epargne.value = compte.epargne;
     erreurFormulaire.value = null;
 }
 
@@ -107,6 +111,7 @@ async function enregistrer() {
             archive: false,
             // Vide : le numéro est retiré
             numeroBancaire: numeroBancaire.value.trim(),
+            epargne: epargne.value,
         };
         if (enEdition.value === "nouveau") {
             await comptesService.creerCompte(valeurs);
@@ -234,6 +239,13 @@ async function desarchiver(compte: Compte) {
                             title="Numéro du compte sur vos relevés : il les rattache tout seuls à ce compte lors d'un import"
                         />
                     </label>
+                    <label
+                        class="case-a-cocher"
+                        title="Livret, PEA, assurance vie : les virements vers ce compte comptent dans « Mis de côté »"
+                    >
+                        <input v-model="epargne" type="checkbox" />
+                        Compte d'épargne
+                    </label>
                     <div class="actions">
                         <button
                             type="submit"
@@ -260,6 +272,9 @@ async function desarchiver(compte: Compte) {
                     <div class="texte">
                         <span class="titre">
                             {{ compte.nom }}
+                            <span v-if="compte.epargne" class="badge"
+                                >Épargne</span
+                            >
                             <span v-if="compte.archive" class="badge"
                                 >Archivé</span
                             >
@@ -390,6 +405,13 @@ async function desarchiver(compte: Compte) {
                     title="Numéro du compte sur vos relevés : il les rattache tout seuls à ce compte lors d'un import"
                 />
             </label>
+            <label
+                class="case-a-cocher"
+                title="Livret, PEA, assurance vie : les virements vers ce compte comptent dans « Mis de côté »"
+            >
+                <input v-model="epargne" type="checkbox" />
+                Compte d'épargne
+            </label>
             <div class="actions">
                 <button
                     type="submit"
@@ -435,6 +457,14 @@ async function desarchiver(compte: Compte) {
 
 .erreur {
     flex-basis: 100%;
+}
+
+.case-a-cocher {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    font-weight: 600;
 }
 
 .solde {

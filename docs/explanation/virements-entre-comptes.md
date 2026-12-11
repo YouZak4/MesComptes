@@ -6,7 +6,7 @@ derniere_relecture: 2026-12-11
 
 Cette page cadre les virements entre deux comptes d'un même utilisateur avant tout développement : le besoin, les règles métier, l'effet sur les soldes et le tableau de bord, le lien avec l'import des relevés, le découpage en lots et les critères de réussite. Le choix de modèle est dans l'[ADR 0011](../adr/0011-virement-en-deux-operations-liees.md). Le reste de l'application est décrit dans la [conception](conception-mescomptes.md), l'import dans [Import de relevés bancaires](import-releves-bancaires.md).
 
-**Statut : validée le 2026-12-11.** Les choix faits sur les questions de départ sont résumés dans [Décisions](#décisions).
+**Statut : validée le 2026-12-11 ; lot A développé le 2026-12-11.** Les choix faits sur les questions de départ sont résumés dans [Décisions](#décisions).
 
 ## Besoin
 

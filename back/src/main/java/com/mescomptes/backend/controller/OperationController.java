@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-@Tag(name = "Opérations", description = "Dépenses et revenus ; le type est déduit de la catégorie")
+@Tag(name = "Opérations", description = "Dépenses, revenus et côtés de virement ; le type est déduit de la catégorie, ou du sens du virement")
 @RestController
 @RequestMapping("/operations")
 @RequiredArgsConstructor
@@ -31,8 +31,8 @@ public class OperationController {
     private final OperationService operationService;
     private final RecurrenceService recurrenceService;
 
-    // Filtres facultatifs : ?periodeId=&compteId=&categorieId=&libelleId=&q=
-    @Operation(summary = "Liste les opérations, filtrées", description = "Filtres facultatifs et combinables. q cherche dans la note, le libellé et le libellé bancaire.")
+    // Filtres facultatifs : ?periodeId=&compteId=&categorieId=&libelleId=&q=&virements=
+    @Operation(summary = "Liste les opérations, filtrées", description = "Filtres facultatifs et combinables. q cherche dans la note, le libellé et le libellé bancaire ; virements=true ne garde que les côtés de virement.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Opérations, des plus récentes aux plus anciennes"),
             @ApiResponse(responseCode = "404", description = "Un filtre désigne une période, un compte, une catégorie ou un libellé introuvable")
@@ -53,10 +53,12 @@ public class OperationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(operationService.creer(utilisateur.getId(), dto));
     }
 
-    @Operation(summary = "Modifie une opération", description = "Une opération générée par une récurrence ne change qu'elle-même.")
+    @Operation(summary = "Modifie une opération", description = "Une opération générée par une récurrence ne change qu'elle-même. "
+            + "Côté de virement : compte, date et note de ce côté seulement ; le montant change aussi l'autre côté ; ni catégorie ni libellé.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Opération modifiée"),
-            @ApiResponse(responseCode = "422", description = "Élément archivé, ou la récurrence a déjà une opération à cette date")
+            @ApiResponse(responseCode = "422", description = "Élément archivé, la récurrence a déjà une opération à cette date, "
+                    + "ou côté de virement avec une catégorie, un libellé ou le compte de l'autre côté")
     })
     @PutMapping("/{id}")
     public DtoOperation modifier(@AuthenticationPrincipal CustomUserDetails utilisateur,
@@ -68,7 +70,7 @@ public class OperationController {
     @Operation(summary = "Répète une opération (« Répéter chaque mois »)", description = "L'opération devient la première occurrence d'une nouvelle récurrence.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Récurrence créée"),
-            @ApiResponse(responseCode = "422", description = "L'opération fait déjà partie d'une récurrence")
+            @ApiResponse(responseCode = "422", description = "L'opération fait déjà partie d'une récurrence, ou c'est un côté de virement")
     })
     @PostMapping("/{id}/repeter")
     public ResponseEntity<DtoRecurrence> repeter(@AuthenticationPrincipal CustomUserDetails utilisateur, @PathVariable Long id,
@@ -76,7 +78,8 @@ public class OperationController {
         return ResponseEntity.status(HttpStatus.CREATED).body(recurrenceService.repeter(utilisateur.getId(), id, frequence));
     }
 
-    @Operation(summary = "Supprime une opération", description = "Une opération générée par une récurrence n'est pas recréée.")
+    @Operation(summary = "Supprime une opération", description = "Une opération générée par une récurrence n'est pas recréée. "
+            + "Supprimer un côté de virement supprime le virement entier.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "Opération supprimée")
     })

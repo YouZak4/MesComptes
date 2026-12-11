@@ -3,6 +3,7 @@ package com.mescomptes.backend.service;
 import com.mescomptes.backend.exception.BusinessRuleException;
 import com.mescomptes.backend.exception.ResourceNotFoundException;
 import com.mescomptes.backend.model.Noms;
+import com.mescomptes.backend.model.dto.DtoCompteLie;
 import com.mescomptes.backend.model.dto.DtoOperation;
 import com.mescomptes.backend.model.dto.DtoOperationSaisie;
 import com.mescomptes.backend.model.dto.FiltreOperations;
@@ -37,6 +38,7 @@ public class OperationService {
     private final CompteService compteService;
     private final CategorieService categorieService;
     private final LibelleService libelleService;
+    private final VirementService virementService;
 
     /**
      * Retourne les opérations de l'utilisateur, les plus récentes d'abord, selon des filtres facultatifs et combinables.
@@ -66,10 +68,11 @@ public class OperationService {
             libelleService.trouverVisible(utilisateurId, filtre.libelleId());
             criteres.add(avecLeLibelle(filtre.libelleId()));
         }
+        if (Boolean.TRUE.equals(filtre.virements())) criteres.add(cotesDeVirement());
         if (filtre.q() != null && !filtre.q().isBlank()) criteres.add(contenant(Noms.motifRecherche(filtre.q())));
 
         return operationRepository.findAll(Specification.allOf(criteres), PLUS_RECENTES_D_ABORD).stream()
-                .map(this::versDto)
+                .map(OperationService::versDto)
                 .toList();
     }
 
@@ -90,7 +93,8 @@ public class OperationService {
 
     /**
      * Modifie une opération. Une opération générée par une récurrence garde son lien avec elle,
-     * et seule cette occurrence change.
+     * et seule cette occurrence change. Sur un côté de virement, le compte, la date et la note ne changent que
+     * ce côté, le montant change les deux ; catégorie et libellé sont refusés.
      *
      * @param utilisateurId id de l'utilisateur connecté
      * @param id            id de l'opération
@@ -100,6 +104,10 @@ public class OperationService {
     @Transactional
     public DtoOperation modifier(UUID utilisateurId, Long id, DtoOperationSaisie dto) {
         Operation operation = trouver(utilisateurId, id);
+        if (operation.estUnVirement()) {
+            virementService.modifierCote(utilisateurId, operation, dto);
+            return versDto(operation);
+        }
         verifierDeplacement(utilisateurId, operation, dto.getCompteId());
         appliquer(utilisateurId, operation, dto);
         periodeService.couvrir(utilisateurId, operation.getDate());
@@ -113,13 +121,16 @@ public class OperationService {
 
     /**
      * Supprime une opération. Une occurrence de récurrence supprimée n'est pas recréée.
+     * Supprimer un côté de virement supprime le virement entier.
      *
      * @param utilisateurId id de l'utilisateur connecté
      * @param id            id de l'opération
      */
     @Transactional
     public void supprimer(UUID utilisateurId, Long id) {
-        operationRepository.delete(trouver(utilisateurId, id));
+        Operation operation = trouver(utilisateurId, id);
+        if (operation.estUnVirement()) virementService.supprimer(operation.getVirement());
+        else operationRepository.delete(operation);
     }
 
     /**
@@ -155,10 +166,20 @@ public class OperationService {
         operation.setLibelle(saisie.libelle());
         operation.setNote(SaisieOperationResolver.nettoyerNote(dto.getNote()));
     }
-    private DtoOperation versDto(Operation operation) {
+
+    /**
+     * Opération vue par l'API. Un côté de virement porte son virement et l'autre compte, sans catégorie.
+     */
+    static DtoOperation versDto(Operation operation) {
+        DtoCompteLie compteLie = null;
+        if (operation.estUnVirement()) {
+            Compte autre = VirementService.autreCote(operation.getVirement(), operation).getCompte();
+            compteLie = new DtoCompteLie(autre.getId(), autre.getNom());
+        }
         return new DtoOperation(operation.getId(), operation.getCompte().getId(), operation.getDate(), operation.getType(),
-                operation.getMontant(), operation.getCategorie().getId(),
+                operation.getMontant(), operation.getCategorie() == null ? null : operation.getCategorie().getId(),
                 operation.getLibelle() == null ? null : operation.getLibelle().getId(), operation.getNote(),
-                operation.getRecurrence() == null ? null : operation.getRecurrence().getId(), operation.getLibelleBancaire());
+                operation.getRecurrence() == null ? null : operation.getRecurrence().getId(), operation.getLibelleBancaire(),
+                operation.estUnVirement() ? operation.getVirement().getId() : null, compteLie);
     }
 }

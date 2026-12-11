@@ -5,7 +5,15 @@ import { comptesService } from "@/services/comptesService.ts";
 import { useReferentiels } from "@/composables/useReferentiels.ts";
 import { useNotificationStore } from "@/stores/notification";
 import { useSaisieStore } from "@/stores/saisie";
-import { FileUp, Pencil, Receipt, Repeat, SearchX, Trash } from "@lucide/vue";
+import {
+    FileUp,
+    Pencil,
+    Receipt,
+    Repeat,
+    SearchX,
+    Trash,
+    Unlink,
+} from "@lucide/vue";
 import EnTeteComponent from "@/components/EnTeteComponent.vue";
 import LigneOperationComponent from "@/components/LigneOperationComponent.vue";
 import SelecteurPeriodeComponent from "@/components/SelecteurPeriodeComponent.vue";
@@ -13,6 +21,10 @@ import type { Operation, Periode } from "@/types/comptes.ts";
 import { formatDateLongue, formatMontant, versIso } from "@/utils/format.ts";
 import { messageErreur } from "@/utils/erreurs.ts";
 import { idConnu, idDepuisQuery } from "@/utils/routage.ts";
+import { estUnVirement } from "@/utils/virements.ts";
+
+// Valeur de l'entrée « Virements » dans le filtre des catégories (et dans l'URL)
+const VIREMENTS = "virements";
 
 const route = useRoute();
 const router = useRouter();
@@ -41,6 +53,8 @@ const categorieId = computed(() =>
     idConnu(route.query.categorie, categories.value)
 );
 const libelleId = computed(() => idConnu(route.query.libelle, libelles.value));
+// Entrée « Virements » du filtre des catégories : seulement les côtés de virement
+const virementsSeuls = computed(() => route.query.categorie === VIREMENTS);
 const recherche = computed(() =>
     typeof route.query.q === "string" ? route.query.q : ""
 );
@@ -109,6 +123,7 @@ async function chargerOperations() {
             categorieId: categorieId.value,
             libelleId: libelleId.value,
             q: recherche.value || undefined,
+            virements: virementsSeuls.value || undefined,
         });
     } catch (e: any) {
         errorMessage.value = messageErreur(
@@ -151,6 +166,7 @@ watch(
         compteId,
         categorieId,
         libelleId,
+        virementsSeuls,
         recherche,
         nbChargements,
     ],
@@ -173,6 +189,14 @@ function changerFiltre(cle: string, valeur: string) {
 
 function surChoix(cle: string, event: Event) {
     const valeur = (event.target as HTMLSelectElement).value;
+    // Les virements n'ont pas de libellé : choisir « Virements » retire le filtre de libellé
+    if (cle === "categorie" && valeur === VIREMENTS) {
+        const query = { ...route.query };
+        query.categorie = VIREMENTS;
+        delete query.libelle;
+        router.replace({ query });
+        return;
+    }
     // Changer de catégorie peut rendre le libellé choisi incohérent : on le retire
     if (cle === "categorie" && libelleId.value !== undefined) {
         const libelle = libelles.value.get(libelleId.value);
@@ -206,6 +230,7 @@ const filtresActifs = computed(
     () =>
         compteId.value !== undefined ||
         categorieId.value !== undefined ||
+        virementsSeuls.value ||
         libelleId.value !== undefined ||
         recherche.value !== ""
 );
@@ -254,16 +279,23 @@ const parJour = computed(() => {
     return groupes;
 });
 
+// Les côtés de virement ne sont ni des revenus ni des dépenses : ils sont comptés à part
 const totaux = computed(() => {
     let revenus = 0;
     let depenses = 0;
+    let virements = 0;
     for (const op of operations.value) {
-        if (op.type === "REVENU") revenus += op.montant;
+        if (estUnVirement(op)) virements++;
+        else if (op.type === "REVENU") revenus += op.montant;
         else depenses += op.montant;
     }
     // Arrondi au centime : les additions de décimaux en JavaScript ne sont pas exactes
     const arrondi = (n: number) => Math.round(n * 100) / 100;
-    return { revenus: arrondi(revenus), depenses: arrondi(depenses) };
+    return {
+        revenus: arrondi(revenus),
+        depenses: arrondi(depenses),
+        virements,
+    };
 });
 
 function details(op: Operation): string {
@@ -291,8 +323,15 @@ async function supprimer(op: Operation) {
     enCours.value = op.id;
     try {
         await comptesService.supprimerOperation(op.id);
-        operations.value = operations.value.filter((o) => o.id !== op.id);
-        notification.success("Opération supprimée.");
+        // Un côté de virement emporte l'autre
+        operations.value = operations.value.filter(
+            (o) =>
+                o.id !== op.id &&
+                (!estUnVirement(op) || o.virementId !== op.virementId)
+        );
+        notification.success(
+            estUnVirement(op) ? "Virement supprimé." : "Opération supprimée."
+        );
     } catch (e: any) {
         notification.error(
             messageErreur(e, "Impossible de supprimer l'opération.")
@@ -300,6 +339,55 @@ async function supprimer(op: Operation) {
     } finally {
         enCours.value = null;
         aSupprimer.value = null;
+    }
+}
+
+// ── Dissocier un virement : la sortie devient une dépense, l'entrée un revenu ──
+
+const aDissocier = ref<number | null>(null);
+const categorieSortieId = ref<number | null>(null);
+const categorieEntreeId = ref<number | null>(null);
+
+const categoriesDeType = (type: "DEPENSE" | "REVENU") =>
+    [...categories.value.values()]
+        .filter((c) => c.type === type && !c.masquee && !c.archive)
+        .sort((a, b) => a.nom.localeCompare(b.nom));
+const categoriesDepenses = computed(() => categoriesDeType("DEPENSE"));
+const categoriesRevenus = computed(() => categoriesDeType("REVENU"));
+
+function ouvrirDissociation(op: Operation) {
+    aSupprimer.value = null;
+    aDissocier.value = op.id;
+    categorieSortieId.value = null;
+    categorieEntreeId.value = null;
+}
+
+async function dissocier(op: Operation) {
+    if (op.virementId === null) return;
+    if (categorieSortieId.value === null || categorieEntreeId.value === null) {
+        notification.error(
+            "Choisissez la catégorie de la dépense et celle du revenu."
+        );
+        return;
+    }
+    enCours.value = op.id;
+    try {
+        await comptesService.dissocierVirement(
+            op.virementId,
+            categorieSortieId.value,
+            categorieEntreeId.value
+        );
+        notification.success(
+            "Le virement est devenu une dépense et un revenu."
+        );
+        aDissocier.value = null;
+        await chargerOperations();
+    } catch (e: any) {
+        notification.error(
+            messageErreur(e, "Impossible de dissocier le virement.")
+        );
+    } finally {
+        enCours.value = null;
     }
 }
 
@@ -406,10 +494,11 @@ async function repeter(op: Operation) {
                 </select>
                 <select
                     aria-label="Catégorie"
-                    :value="categorieId ?? ''"
+                    :value="virementsSeuls ? VIREMENTS : (categorieId ?? '')"
                     @change="surChoix('categorie', $event)"
                 >
                     <option value="">Toutes les catégories</option>
+                    <option :value="VIREMENTS">Virements</option>
                     <option
                         v-for="c in categoriesProposees"
                         :key="c.id"
@@ -419,6 +508,7 @@ async function repeter(op: Operation) {
                     </option>
                 </select>
                 <select
+                    v-if="!virementsSeuls"
                     aria-label="Libellé"
                     :value="libelleId ?? ''"
                     @change="surChoix('libelle', $event)"
@@ -450,7 +540,8 @@ async function repeter(op: Operation) {
             <p class="resume">
                 {{ operations.length }}
                 {{ operations.length > 1 ? "opérations" : "opération" }}
-                <template v-if="operations.length > 0">
+                <!-- Revenus et dépenses : seulement s'il y a autre chose que des virements -->
+                <template v-if="operations.length > totaux.virements">
                     ·
                     <span class="num positif">
                         {{ formatMontant(totaux.revenus) }} de revenus
@@ -459,6 +550,15 @@ async function repeter(op: Operation) {
                     <span class="num negatif">
                         {{ formatMontant(totaux.depenses) }} de dépenses
                     </span>
+                </template>
+                <template v-if="totaux.virements > 0">
+                    ·
+                    {{ totaux.virements }}
+                    {{
+                        totaux.virements > 1
+                            ? "côtés de virement"
+                            : "côté de virement"
+                    }}
                 </template>
             </p>
 
@@ -483,6 +583,7 @@ async function repeter(op: Operation) {
                         <LigneOperationComponent
                             v-for="op in jour.operations"
                             :key="op.id"
+                            :virement="estUnVirement(op)"
                             :categorie="categorie(op.categorieId)"
                             :titre="titre(op)"
                             :meta="details(op)"
@@ -504,11 +605,68 @@ async function repeter(op: Operation) {
                             </template>
 
                             <template #actions>
+                                <!-- Dissocier : une catégorie pour chaque côté -->
+                                <form
+                                    v-if="aDissocier === op.id"
+                                    class="actions dissociation"
+                                    @submit.prevent="dissocier(op)"
+                                >
+                                    <select
+                                        v-model="categorieSortieId"
+                                        aria-label="Catégorie de la dépense"
+                                        required
+                                    >
+                                        <option :value="null" disabled>
+                                            Dépense : catégorie
+                                        </option>
+                                        <option
+                                            v-for="c in categoriesDepenses"
+                                            :key="c.id"
+                                            :value="c.id"
+                                        >
+                                            {{ c.nom }}
+                                        </option>
+                                    </select>
+                                    <select
+                                        v-model="categorieEntreeId"
+                                        aria-label="Catégorie du revenu"
+                                        required
+                                    >
+                                        <option :value="null" disabled>
+                                            Revenu : catégorie
+                                        </option>
+                                        <option
+                                            v-for="c in categoriesRevenus"
+                                            :key="c.id"
+                                            :value="c.id"
+                                        >
+                                            {{ c.nom }}
+                                        </option>
+                                    </select>
+                                    <button
+                                        type="submit"
+                                        class="btn btn-secondaire"
+                                        :disabled="enCours === op.id"
+                                    >
+                                        Dissocier
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="btn btn-discret"
+                                        @click="aDissocier = null"
+                                    >
+                                        Annuler
+                                    </button>
+                                </form>
                                 <div
-                                    v-if="aSupprimer === op.id"
+                                    v-else-if="aSupprimer === op.id"
                                     class="actions confirmation"
                                 >
-                                    <span>Supprimer ?</span>
+                                    <span>{{
+                                        estUnVirement(op)
+                                            ? "Ce virement sera supprimé des deux comptes."
+                                            : "Supprimer ?"
+                                    }}</span>
                                     <button
                                         type="button"
                                         class="btn btn-danger"
@@ -537,7 +695,18 @@ async function repeter(op: Operation) {
                                         <Pencil aria-hidden="true" />
                                     </button>
                                     <button
-                                        v-if="op.recurrenceId === null"
+                                        v-if="estUnVirement(op)"
+                                        type="button"
+                                        class="btn btn-icone"
+                                        title="Dissocier : en faire une dépense et un revenu"
+                                        aria-label="Dissocier"
+                                        :disabled="enCours === op.id"
+                                        @click="ouvrirDissociation(op)"
+                                    >
+                                        <Unlink aria-hidden="true" />
+                                    </button>
+                                    <button
+                                        v-else-if="op.recurrenceId === null"
                                         type="button"
                                         class="btn btn-icone"
                                         title="Répéter chaque mois"
@@ -553,7 +722,10 @@ async function repeter(op: Operation) {
                                         title="Supprimer"
                                         aria-label="Supprimer"
                                         :disabled="enCours === op.id"
-                                        @click="aSupprimer = op.id"
+                                        @click="
+                                            aSupprimer = op.id;
+                                            aDissocier = null;
+                                        "
                                     >
                                         <Trash aria-hidden="true" />
                                     </button>
@@ -616,6 +788,17 @@ async function repeter(op: Operation) {
     flex-wrap: nowrap;
     justify-content: flex-end;
     min-width: 128px;
+}
+
+/* Dissociation : deux listes de catégories et les boutons, sous la ligne si la place manque */
+.dissociation {
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    gap: 8px;
+}
+
+.dissociation select {
+    flex: 1 1 180px;
 }
 
 @media (max-width: 640px) {

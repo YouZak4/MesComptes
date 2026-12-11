@@ -11,12 +11,17 @@ defineProps<{
     montant: number;
     type: TypeOperation;
     estompee?: boolean;
+    // Côté de virement : pastille « Virement » à la place de la catégorie
+    virement?: boolean;
 }>();
 </script>
 
 <template>
     <li class="ligne-operation" :class="{ estompee }">
-        <PastilleCategorieComponent :categorie="categorie" />
+        <PastilleCategorieComponent
+            :categorie="categorie"
+            :virement="virement"
+        />
         <div class="texte">
             <span class="titre">
                 {{ titre }}

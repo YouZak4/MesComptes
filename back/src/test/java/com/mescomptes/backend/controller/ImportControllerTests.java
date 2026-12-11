@@ -443,6 +443,20 @@ class ImportControllerTests extends ApiTestBase {
     }
 
     @Test
+    void nePasRapprocherUneLigneOrdinaireDUnCoteDeVirement() throws Exception {
+        Compte livret = compte(moi, "Livret");
+        // Sortie de 750 € du compte courant le jour du loyer : même sens, même montant, même date, mais un virement
+        mvc.perform(en(moi, post("/virements")).content("""
+                        {"compteDepartId": %d, "compteArriveeId": %d, "montant": 750, "date": "2026-08-31"}
+                        """.formatted(courant.getId(), livret.getId())))
+                .andExpect(status().isCreated());
+
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        assertThat(analyse.get("lignes").get(2).get("etat").asText()).isEqualTo("NOUVELLE");
+        assertThat(analyse.get("lignes").get(2).get("rapprochement").isNull()).isTrue();
+    }
+
+    @Test
     void rapprocherUneOperationDeRecurrenceDeMontantVoisinEtLaCorriger() throws Exception {
         Recurrence recurrence = recurrence(categorieFournie("Salaire"), "2000.00");
         Operation salaire = operation(courant, categorieFournie("Salaire"), null, "2026-09-25", "2000.00");

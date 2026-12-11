@@ -156,6 +156,16 @@ svg.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-wid
   .repartition > .legende { margin-top: 24px; }
 }
 
+/* Choix segmenté */
+.choix-seg { display: flex; flex-direction: column; gap: 6px; }
+.choix-seg > span { font-size: 13px; font-weight: 700; }
+.segments { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); background: #fff; }
+.segments button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 38px; padding: 0 12px; border: 0; border-radius: var(--rayon-s); background: none; color: var(--encre-douce); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.segments button svg.ic { width: 17px; height: 17px; stroke-width: 2.2; }
+.segments button:hover { background: var(--vert-50); color: var(--vert-700); }
+.segments button[aria-checked="true"], .segments button[aria-checked="true"]:hover { background: var(--vert-700); color: #fff; font-weight: 700; }
+.segments button[aria-disabled="true"], .segments button[aria-disabled="true"]:hover { background: none; color: #A3B1A9; cursor: not-allowed; }
+
 /* Libellés de la catégorie */
 .libelles-cat { display: flex; flex-direction: column; gap: 6px; }
 .libelles-cat ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -250,6 +260,8 @@ code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-siz
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4 M16 2v4 M3 10h18 M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z M8 14h.01 M12 14h.01 M16 14h.01 M8 18h.01 M12 18h.01 M16 18h.01"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14 M5 12h14"/></symbol>
+    <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8 M12 17.5v-11"/></symbol>
+    <symbol id="i-transfer" viewBox="0 0 24 24"><path d="M8 3L4 7l4 4 M4 7h16 M16 21l4-4-4-4 M20 17H4"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5 M5 12l7-7 7 7"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14 M19 12l-7 7-7-7"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 8v4 M12 16h.01"/></symbol>
@@ -515,6 +527,13 @@ code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-siz
     <div class="voile">
       <form class="fenetre" onsubmit="return false">
         <h3>Nouvelle opération</h3>
+        <div class="choix-seg">
+          <span id="f-type">Type</span>
+          <div class="segments" role="radiogroup" aria-labelledby="f-type">
+            <button type="button" role="radio" aria-checked="true"><svg class="ic"><use href="#i-receipt"/></svg>Dépense ou revenu</button>
+            <button type="button" role="radio" aria-checked="false"><svg class="ic"><use href="#i-transfer"/></svg>Virement</button>
+          </div>
+        </div>
         <div class="champ"><label for="f-mt">Montant</label><div class="montant"><input id="f-mt" inputmode="decimal" placeholder="0,00"><span>€</span></div></div>
         <div class="champ"><label for="f-lib">Libellé</label><input id="f-lib" placeholder="Netflix, Supermarché…"></div>
         <div class="champ"><label for="f-cat">Catégorie</label><select id="f-cat"><option>Choisir une catégorie</option><option selected>Courses</option><option>Cadeaux</option></select></div>

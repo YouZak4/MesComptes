@@ -16,6 +16,9 @@ public interface CompteRepository extends JpaRepository<Compte, Long> {
 
     Optional<Compte> findByIdAndUtilisateurId(Long id, UUID utilisateurId);
 
+    // L'utilisateur a-t-il un compte d'épargne ? (chiffre « Mis de côté » du tableau de bord)
+    boolean existsByUtilisateurIdAndEpargneTrue(UUID utilisateurId);
+
     // Compte reconnu par son numéro bancaire (import de relevé)
     Optional<Compte> findByUtilisateurIdAndNumeroBancaire(UUID utilisateurId, String numeroBancaire);
 }

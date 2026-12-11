@@ -14,6 +14,8 @@ const operation: Operation = {
     note: null,
     recurrenceId: null,
     libelleBancaire: null,
+    virementId: null,
+    compteLie: null,
 };
 
 const libelle: Libelle = {

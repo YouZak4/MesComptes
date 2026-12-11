@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-10-21
+derniere_relecture: 2026-12-11
 ---
 
 # Charte graphique MesComptes · « Sapin »
@@ -178,7 +178,8 @@ On n'empile jamais une bordure et une ombre sur une carte.
 - Grille de 24 px, trait **1,9 px** (2,2 à 2,6 px pour les petites icônes de bouton), extrémités et jonctions **arrondies**, pas de remplissage.
 - Tailles : 17–18 px dans le menu et les boutons, 19 px dans une pastille de catégorie, 20 px dans une pastille d'indicateur.
 - **Pastille de catégorie** : carré de 38 px, rayon 12 px, fond = teinte, icône = couleur de la catégorie.
-- **Pastille d'indicateur** : carré de 44 px, rayon 14 px. Revenus : `arrow-up` en vert sur Brume. Dépenses : `arrow-down` en brique sur `--negatif-fond`.
+- **Pastille d'indicateur** : carré de 44 px, rayon 14 px. Revenus : `arrow-up` en vert sur Brume. Dépenses : `arrow-down` en brique sur `--negatif-fond`. Mis de côté : `piggy-bank` en Sapin sur `--vert-50`.
+- **Pastille de virement** : un côté de virement n'a pas de catégorie. Sa pastille porte `arrow-left-right` dans le couple neutre d'« Autres dépenses » (`#6B7079` sur `#ECEDEF`).
 - Une icône seule dans un bouton porte toujours un `aria-label`. Une icône décorative porte `aria-hidden="true"`.
 
 Icônes d'interface :
@@ -192,6 +193,9 @@ Icônes d'interface :
 | Déconnexion | `log-out` |
 | Période précédente / suivante | `chevron-left` / `chevron-right` |
 | Nouvelle opération | `plus` |
+| Dépense ou revenu (choix du type) | `receipt` |
+| Virement | `arrow-left-right` |
+| Dissocier un virement | `unlink` |
 | Logo | `trending-up` sur pastille Menthe |
 
 ---
@@ -310,6 +314,23 @@ Le sélecteur de date du navigateur n'est jamais utilisé : tous les champs date
 ### 7.12 Libellés de la catégorie
 
 Sous le champ Catégorie, tant qu'aucun libellé existant n'est choisi : « Libellés de cette catégorie » en méta, puis un bouton pilule par libellé (rayon 999 px, bordure 1 px `--trait-champ`, fond blanc, 13 px / 600, marge intérieure 6 × 12 px). Au survol et au focus, bordure Sapin, fond `--vert-50` et texte Sapin. Les pilules passent à la ligne. Au-delà d'environ quatre lignes, la zone défile.
+
+### 7.13 Choix segmenté
+
+Pour choisir entre deux à quatre options exclusives dans un formulaire, par exemple le type d'une nouvelle opération : « Dépense ou revenu » ou « Virement ».
+
+- **Libellé** au-dessus, comme un champ (7.7) : 13 px / 700, `--encre`.
+- **Capsule** : même allure qu'un champ, fond blanc, bordure 1 px `--trait-champ`, rayon 12 px, marge intérieure 3 px. Les options se partagent la largeur, 4 px d'écart.
+- **Option** : hauteur 38 px (46 px avec la capsule, comme un champ), rayon 10 px, 14 px / 600 en `--encre-douce`, icône Lucide de 17 px (trait 2,2) avant le texte.
+
+| État | Rendu |
+|---|---|
+| Choisie | fond Sapin, texte et icône blancs, graisse 700 : on voit d'un coup d'œil laquelle est active |
+| Survol d'une autre option | fond `--vert-50`, texte Sapin |
+| Focus clavier | contour `2px solid` Sapin décalé de 2 px |
+| Indisponible | texte `--encre-estompee`, sans survol, curseur `not-allowed` ; une info-bulle et, au clic, un message disent pourquoi (« Ajoutez un second compte dans Réglages ») |
+
+Le groupe porte `role="radiogroup"` et chaque option `role="radio"` avec `aria-checked`. Une option indisponible garde `aria-disabled="true"` plutôt que `disabled`, pour rester cliquable et expliquer.
 
 ---
 

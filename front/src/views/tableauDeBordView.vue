@@ -3,10 +3,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
     ArrowDown,
+    ArrowLeftRight,
     ArrowUp,
     CalendarClock,
     ChartPie,
     ChevronDown,
+    PiggyBank,
     Receipt,
 } from "@lucide/vue";
 import { comptesService } from "@/services/comptesService.ts";
@@ -36,6 +38,11 @@ import {
 import { NEUTRE, teinteDe } from "@/utils/categories.ts";
 import { messageErreur } from "@/utils/erreurs.ts";
 import { idConnu, idDepuisQuery } from "@/utils/routage.ts";
+import {
+    estUnVirement,
+    libelleMisDeCote,
+    libelleVirementsNets,
+} from "@/utils/virements.ts";
 
 const route = useRoute();
 const router = useRouter();
@@ -384,7 +391,43 @@ const libelleSoldeComptes = computed(() =>
                         </span>
                     </div>
                 </div>
+                <!-- Tous les comptes, avec au moins un compte d'épargne -->
+                <div
+                    v-if="tableau.misDeCote !== null"
+                    class="carte indicateur"
+                    title="Virements vers vos comptes d'épargne, moins ceux qui en reviennent"
+                >
+                    <span
+                        class="pastille-indicateur mis-de-cote"
+                        aria-hidden="true"
+                    >
+                        <PiggyBank :size="20" :stroke-width="2" />
+                    </span>
+                    <div>
+                        <span class="intitule">
+                            {{ libelleMisDeCote(tableau.misDeCote) }}
+                        </span>
+                        <span class="valeur num">
+                            {{ formatMontant(Math.abs(tableau.misDeCote)) }}
+                        </span>
+                    </div>
+                </div>
             </div>
+
+            <!-- Un seul compte : les virements, hors revenus et dépenses -->
+            <p
+                v-if="tableau.virements !== null && tableau.virements !== 0"
+                class="ligne-virements"
+                :class="{ rechargement: isLoading }"
+            >
+                <ArrowLeftRight aria-hidden="true" />
+                <span class="intitule-virements">Virements</span>
+                <span class="num">
+                    {{ tableau.virements > 0 ? "+" : ""
+                    }}{{ formatMontant(tableau.virements) }}
+                </span>
+                {{ libelleVirementsNets(tableau.virements) }}
+            </p>
 
             <div class="colonnes" :class="{ rechargement: isLoading }">
                 <!-- Répartition par catégorie -->
@@ -540,6 +583,7 @@ const libelleSoldeComptes = computed(() =>
                             <LigneOperationComponent
                                 v-for="op in tableau.dernieresOperations"
                                 :key="op.id"
+                                :virement="estUnVirement(op)"
                                 :categorie="categorie(op.categorieId)"
                                 :titre="titre(op)"
                                 :meta="meta(op)"
@@ -699,6 +743,37 @@ const libelleSoldeComptes = computed(() =>
 .pastille-indicateur.depenses {
     background: var(--negatif-fond);
     color: var(--negatif);
+}
+
+.pastille-indicateur.mis-de-cote {
+    background: var(--vert-50);
+    color: var(--vert-700);
+}
+
+/* Ligne « Virements » d'un compte, sous les indicateurs */
+.ligne-virements {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: -8px 0 0;
+    color: var(--encre-douce);
+    font-weight: 600;
+}
+
+.ligne-virements svg {
+    width: 18px;
+    height: 18px;
+}
+
+.intitule-virements {
+    color: var(--encre);
+    font-weight: 700;
+}
+
+.ligne-virements .num {
+    color: var(--encre);
+    font-weight: 800;
 }
 
 /* Deux colonnes souples, l'une sous l'autre sous ≈ 860 px */

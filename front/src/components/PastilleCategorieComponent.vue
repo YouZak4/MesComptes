@@ -1,16 +1,23 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { ArrowLeftRight } from "@lucide/vue";
 import type { Categorie } from "@/types/comptes.ts";
-import { composantIcone, teinteDe } from "@/utils/categories.ts";
+import { composantIcone, NEUTRE, teinteDe } from "@/utils/categories.ts";
 
-// Carré de 38 px : fond à la teinte de la catégorie, icône à sa couleur. Décoratif : le nom est toujours écrit à côté
+// Carré de 38 px : fond à la teinte de la catégorie, icône à sa couleur. Décoratif : le nom est toujours écrit à côté.
+// Un côté de virement n'a pas de catégorie : flèches dans les deux sens, couleur neutre
 const props = defineProps<{
     categorie: Pick<Categorie, "icone" | "couleur" | "type"> | null | undefined;
+    virement?: boolean;
 }>();
 
-const icone = computed(() => composantIcone(props.categorie?.icone));
+const icone = computed(() =>
+    props.virement ? ArrowLeftRight : composantIcone(props.categorie?.icone)
+);
 const teinte = computed(() =>
-    teinteDe(props.categorie?.couleur, props.categorie?.type)
+    props.virement
+        ? NEUTRE
+        : teinteDe(props.categorie?.couleur, props.categorie?.type)
 );
 </script>
 

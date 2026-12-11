@@ -25,4 +25,7 @@ public class DtoOperation {
     private Long recurrenceId;
     // Texte de la banque, si l'opération vient d'un relevé importé
     private String libelleBancaire;
+    // Renseignés si l'opération est un côté de virement : le virement, et l'autre compte (« Vers … » ou « Depuis … »)
+    private Long virementId;
+    private DtoCompteLie compteLie;
 }

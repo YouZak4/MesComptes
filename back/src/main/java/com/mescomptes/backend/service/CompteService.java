@@ -45,7 +45,7 @@ public class CompteService {
     public List<DtoCompte> lister(UUID utilisateurId) {
         Map<Long, BigDecimal> mouvements = operationRepository.sommeMouvementsParCompte(utilisateurId, TypeOperation.REVENU).stream()
                 .collect(Collectors.toMap(ligne -> (Long) ligne[0], ligne -> (BigDecimal) ligne[1]));
-        Long dernierCompteId = operationRepository.findFirstByCompte_Utilisateur_IdOrderByIdDesc(utilisateurId)
+        Long dernierCompteId = operationRepository.findFirstByCompte_Utilisateur_IdAndVirementIsNullOrderByIdDesc(utilisateurId)
                 .map(operation -> operation.getCompte().getId())
                 .orElse(null);
         return compteRepository.findByUtilisateurIdOrderByNom(utilisateurId).stream()
@@ -71,6 +71,7 @@ public class CompteService {
         appliquer(compte, dto);
         if (dto.getNumeroBancaire() != null) memoriserNumeroBancaire(utilisateurId, compte, dto.getNumeroBancaire());
         compte.setArchive(false);
+        compte.setEpargne(Boolean.TRUE.equals(dto.getEpargne()));
         return versDto(compteRepository.save(compte), BigDecimal.ZERO);
     }
 
@@ -87,6 +88,7 @@ public class CompteService {
         Compte compte = trouver(utilisateurId, id);
         appliquer(compte, dto);
         if (dto.getArchive() != null) compte.setArchive(dto.getArchive());
+        if (dto.getEpargne() != null) compte.setEpargne(dto.getEpargne());
         if (dto.getNumeroBancaire() != null) memoriserNumeroBancaire(utilisateurId, compte, dto.getNumeroBancaire());
         return relire(utilisateurId, id);
     }
@@ -181,6 +183,7 @@ public class CompteService {
 
     private DtoCompte versDto(Compte compte, BigDecimal mouvements) {
         return new DtoCompte(compte.getId(), compte.getNom(), compte.getSoldeInitial(), compte.getDateSoldeInitial(),
-                compte.isArchive(), compte.getSoldeInitial().add(mouvements), false, compte.getNumeroBancaire());
+                compte.isArchive(), compte.getSoldeInitial().add(mouvements), false, compte.getNumeroBancaire(),
+                compte.isEpargne());
     }
 }

@@ -1,10 +1,10 @@
 ---
-derniere_relecture: 2026-12-10
+derniere_relecture: 2026-12-11
 ---
 
 # API REST de MesComptes
 
-L'API expose 42 routes sous `/api` (port 8085 en local). Elles exigent toutes un JWT, sauf l'inscription et la connexion, et ne renvoient que les données de l'utilisateur connecté.
+L'API expose 47 routes sous `/api` (port 8085 en local). Elles exigent toutes un JWT, sauf l'inscription et la connexion, et ne renvoient que les données de l'utilisateur connecté.
 
 Deux sources décrivent l'API :
 
@@ -23,6 +23,7 @@ Deux sources décrivent l'API :
 | [Libellés](libelles.md) | `/libelles` |
 | [Masquage](masquage.md) | `/masquages/{type}/{id}` |
 | [Opérations](operations.md) | `/operations` |
+| [Virements](virements.md) | Virements entre deux comptes de l'utilisateur (`/virements`) |
 | [Récurrences](recurrences.md) | `/recurrences` |
 | [Tableau de bord](tableau-de-bord.md) | `/tableau-de-bord` |
 | [Imports](imports.md) | Import de relevés bancaires OFX (`/imports`) |
@@ -48,7 +49,7 @@ Sans jeton valable, une route protégée répond **401** avec le corps d'erreur 
 | Type d'opération | `DEPENSE` ou `REVENU` | |
 | Fréquence | `MENSUELLE` ou `ANNUELLE` | |
 
-Un montant est toujours positif : le type (dépense ou revenu) donne le sens, et il est déduit de la catégorie.
+Un montant est toujours positif : le type (dépense ou revenu) donne le sens, et il est déduit de la catégorie. Un côté de [virement](virements.md) n'a pas de catégorie : `DEPENSE` pour la sortie, `REVENU` pour l'entrée.
 
 ### Données des autres utilisateurs
 

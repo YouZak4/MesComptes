@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
-import { CircleAlert, Plus } from "@lucide/vue";
+import { ArrowLeftRight, CircleAlert, Plus, Receipt } from "@lucide/vue";
 import { comptesService } from "@/services/comptesService.ts";
 import ChampDateComponent from "@/components/ChampDateComponent.vue";
 import ChampLibelleComponent from "@/components/ChampLibelleComponent.vue";
@@ -10,6 +10,7 @@ import { type OperationAModifier, useSaisieStore } from "@/stores/saisie";
 import type { Categorie, Compte, Libelle, Periode } from "@/types/comptes.ts";
 import { versIso } from "@/utils/format.ts";
 import { messageErreur } from "@/utils/erreurs.ts";
+import { estUnVirement, peutVirer } from "@/utils/virements.ts";
 
 const saisie = useSaisieStore();
 const notification = useNotificationStore();
@@ -30,6 +31,10 @@ const categorieId = ref<number | null>(null);
 const date = ref(versIso(new Date()));
 const compteId = ref<number | null>(null);
 const note = ref("");
+// Dépense ou revenu (le sens vient de la catégorie), ou virement entre deux comptes
+const nature = ref<"operation" | "virement">("operation");
+// Virement : compteId est le compte de départ
+const compteArriveeId = ref<number | null>(null);
 
 const champMontant = ref<HTMLInputElement | null>(null);
 
@@ -78,6 +83,18 @@ watch(
 // Modification : le formulaire reprend l'opération telle qu'elle est
 async function preremplir({ operation, libelle }: OperationAModifier) {
     montantTexte.value = String(operation.montant).replace(".", ",");
+    if (estUnVirement(operation)) {
+        // Un côté de virement : on modifie le virement vu depuis ce côté (sa date et sa note)
+        nature.value = "virement";
+        const autre = operation.compteLie?.id ?? null;
+        compteId.value =
+            operation.type === "DEPENSE" ? operation.compteId : autre;
+        compteArriveeId.value =
+            operation.type === "DEPENSE" ? autre : operation.compteId;
+        date.value = operation.date;
+        note.value = operation.note ?? "";
+        return;
+    }
     if (libelle) {
         libelleExistant.value = libelle;
         libelleTexte.value = libelle.nom;
@@ -92,6 +109,9 @@ async function preremplir({ operation, libelle }: OperationAModifier) {
 }
 
 const enModification = computed(() => saisie.aModifier !== null);
+const estVirement = computed(() => nature.value === "virement");
+// Comptes non archivés chargés : le choix « Virement » en demande deux
+const virementPossible = computed(() => peutVirer(comptes.value));
 
 // Rechargés à chaque ouverture : un compte ou une catégorie a pu être créé entre-temps
 async function chargerReferentiels() {
@@ -107,7 +127,10 @@ async function chargerReferentiels() {
         // Un compte ou une catégorie archivé(e) ou masqué(e) reste proposé(e) s'il est déjà celui de l'opération modifiée
         const actuelle = saisie.aModifier?.operation;
         comptes.value = listeComptes.filter(
-            (c) => !c.archive || c.id === actuelle?.compteId
+            (c) =>
+                !c.archive ||
+                c.id === actuelle?.compteId ||
+                c.id === actuelle?.compteLie?.id
         );
         categories.value = listeCategories.filter(
             (c) => (!c.masquee && !c.archive) || c.id === actuelle?.categorieId
@@ -121,11 +144,39 @@ async function chargerReferentiels() {
                 comptes.value.find((c) => c.dernierUtilise) ?? comptes.value[0];
             compteId.value = parDefaut?.id ?? null;
         }
+        proposerCompteArrivee();
     } catch (e: any) {
         erreur.value = messageErreur(e, "Impossible de charger vos comptes.");
     } finally {
         chargementReferentiels.value = false;
     }
+}
+
+// Virement : un autre compte que celui de départ, de préférence un compte d'épargne
+function proposerCompteArrivee() {
+    if (
+        compteArriveeId.value !== null &&
+        compteArriveeId.value !== compteId.value &&
+        comptes.value.some((c) => c.id === compteArriveeId.value)
+    ) {
+        return;
+    }
+    const autres = comptes.value.filter(
+        (c) => !c.archive && c.id !== compteId.value
+    );
+    compteArriveeId.value =
+        (autres.find((c) => c.epargne) ?? autres[0])?.id ?? null;
+}
+
+function choisirNature(choix: "operation" | "virement") {
+    erreur.value = null;
+    if (choix === "virement" && !virementPossible.value) {
+        erreur.value =
+            "Un virement demande deux comptes : ajoutez un second compte dans Réglages.";
+        return;
+    }
+    nature.value = choix;
+    if (choix === "virement") proposerCompteArrivee();
 }
 
 // Aujourd'hui, sauf si l'écran affiche une autre période : son premier jour
@@ -152,6 +203,8 @@ function reinitialiser(complete: boolean) {
     if (complete) {
         date.value = dateParDefaut();
         compteId.value = null;
+        compteArriveeId.value = null;
+        nature.value = "operation";
     }
 }
 
@@ -195,6 +248,76 @@ function lireMontant(texte: string): number | null {
     return montant > 0 ? montant : null;
 }
 
+// Création d'un virement, ou modification depuis l'un de ses côtés
+async function enregistrerVirement(
+    montant: number,
+    departId: number,
+    enAjouterUneAutre: boolean
+) {
+    const arriveeId = compteArriveeId.value;
+    if (arriveeId === null) {
+        erreur.value = "Choisissez le compte d'arrivée.";
+        return;
+    }
+    if (arriveeId === departId) {
+        erreur.value = "Choisissez deux comptes différents.";
+        return;
+    }
+    enregistrementEnCours.value = true;
+    try {
+        const noteSaisie = note.value.trim() || null;
+        const cote = saisie.aModifier?.operation;
+        if (cote && cote.virementId !== null) {
+            const departActuel =
+                cote.type === "DEPENSE" ? cote.compteId : cote.compteLie?.id;
+            const arriveeActuelle =
+                cote.type === "DEPENSE" ? cote.compteLie?.id : cote.compteId;
+            // Changer un compte passe par le virement ; la date et la note ne changent que ce côté
+            if (departActuel !== departId || arriveeActuelle !== arriveeId) {
+                await comptesService.modifierVirement(cote.virementId, {
+                    compteDepartId: departId,
+                    compteArriveeId: arriveeId,
+                    montant,
+                });
+            }
+            await comptesService.modifierOperation(cote.id, {
+                compteId: cote.type === "DEPENSE" ? departId : arriveeId,
+                date: date.value,
+                montant,
+                categorieId: null,
+                libelleId: null,
+                note: noteSaisie,
+            });
+        } else {
+            await comptesService.creerVirement({
+                compteDepartId: departId,
+                compteArriveeId: arriveeId,
+                montant,
+                date: date.value,
+                note: noteSaisie,
+            });
+        }
+        saisie.signalerEnregistrement();
+        notification.success(
+            enModification.value ? "Virement modifié." : "Virement enregistré."
+        );
+        if (enAjouterUneAutre) {
+            reinitialiser(false);
+            await nextTick();
+            champMontant.value?.focus();
+        } else {
+            fermer();
+        }
+    } catch (e: any) {
+        erreur.value = messageErreur(
+            e,
+            "Impossible d'enregistrer le virement."
+        );
+    } finally {
+        enregistrementEnCours.value = false;
+    }
+}
+
 async function enregistrer(enAjouterUneAutre: boolean) {
     if (enregistrementEnCours.value) return;
     erreur.value = null;
@@ -208,6 +331,10 @@ async function enregistrer(enAjouterUneAutre: boolean) {
     }
     if (compteId.value === null) {
         erreur.value = "Choisissez un compte.";
+        return;
+    }
+    if (estVirement.value) {
+        await enregistrerVirement(montant, compteId.value, enAjouterUneAutre);
         return;
     }
     if (categorieId.value === null) {
@@ -295,10 +422,47 @@ async function enregistrer(enAjouterUneAutre: boolean) {
                 <h2 id="titre-saisie" class="titre-fenetre">
                     {{
                         enModification
-                            ? "Modifier l'opération"
+                            ? estVirement
+                                ? "Modifier le virement"
+                                : "Modifier l'opération"
                             : "Nouvelle opération"
                     }}
                 </h2>
+
+                <!-- Dépense ou revenu, ou virement entre deux comptes : pas de changement de nature en modification -->
+                <div v-if="!enModification" class="choix-nature">
+                    <span id="intitule-nature" class="intitule">Type</span>
+                    <div
+                        class="segments"
+                        role="radiogroup"
+                        aria-labelledby="intitule-nature"
+                    >
+                        <button
+                            type="button"
+                            role="radio"
+                            :aria-checked="!estVirement"
+                            @click="choisirNature('operation')"
+                        >
+                            <Receipt aria-hidden="true" />
+                            Dépense ou revenu
+                        </button>
+                        <button
+                            type="button"
+                            role="radio"
+                            :aria-checked="estVirement"
+                            :aria-disabled="!virementPossible"
+                            :title="
+                                virementPossible
+                                    ? 'Virement entre deux de vos comptes'
+                                    : 'Ajoutez un second compte dans Réglages'
+                            "
+                            @click="choisirNature('virement')"
+                        >
+                            <ArrowLeftRight aria-hidden="true" />
+                            Virement
+                        </button>
+                    </div>
+                </div>
 
                 <form @submit.prevent="enregistrer(false)">
                     <label class="champ">
@@ -317,81 +481,126 @@ async function enregistrer(enAjouterUneAutre: boolean) {
                         </span>
                     </label>
 
-                    <ChampLibelleComponent
-                        id="saisie-libelle"
-                        v-model:texte="libelleTexte"
-                        v-model:libelle="libelleExistant"
-                    />
-
-                    <label class="champ">
-                        Catégorie
-                        <select v-model="categorieId" required>
-                            <option :value="null" disabled>
-                                {{
-                                    chargementReferentiels
-                                        ? "Chargement..."
-                                        : "Choisir une catégorie"
-                                }}
-                            </option>
-                            <optgroup label="Dépenses">
-                                <option
-                                    v-for="c in categoriesDepenses"
-                                    :key="c.id"
-                                    :value="c.id"
-                                >
-                                    {{ c.nom }}
-                                </option>
-                            </optgroup>
-                            <optgroup label="Revenus">
-                                <option
-                                    v-for="c in categoriesRevenus"
-                                    :key="c.id"
-                                    :value="c.id"
-                                >
-                                    {{ c.nom }}
-                                </option>
-                            </optgroup>
-                        </select>
-                    </label>
-
-                    <LibellesDeCategorieComponent
-                        v-if="libelleExistant === null"
-                        :categorie-id="categorieId"
-                        @choisir="choisirLibelle"
-                    />
-
-                    <div class="deux-colonnes">
+                    <template v-if="estVirement">
+                        <div class="deux-colonnes">
+                            <label class="champ">
+                                De
+                                <select v-model="compteId" required>
+                                    <option
+                                        v-for="c in comptes"
+                                        :key="c.id"
+                                        :value="c.id"
+                                    >
+                                        {{ c.nom }}
+                                    </option>
+                                </select>
+                            </label>
+                            <label class="champ">
+                                Vers
+                                <select v-model="compteArriveeId" required>
+                                    <option :value="null" disabled>
+                                        Choisir un compte
+                                    </option>
+                                    <option
+                                        v-for="c in comptes"
+                                        :key="c.id"
+                                        :value="c.id"
+                                        :disabled="c.id === compteId"
+                                    >
+                                        {{ c.nom }}
+                                    </option>
+                                </select>
+                            </label>
+                        </div>
+                        <p v-if="enModification" class="aide">
+                            Le montant et les comptes changent les deux côtés du
+                            virement ; la date et la note, seulement ce côté.
+                        </p>
                         <ChampDateComponent
-                            id="saisie-date"
+                            id="saisie-date-virement"
                             v-model="date"
                             label="Date"
                             :periodes="periodes"
                         />
+                    </template>
+
+                    <template v-else>
+                        <ChampLibelleComponent
+                            id="saisie-libelle"
+                            v-model:texte="libelleTexte"
+                            v-model:libelle="libelleExistant"
+                        />
 
                         <label class="champ">
-                            Compte
-                            <select v-model="compteId" required>
-                                <option
-                                    v-if="comptes.length === 0"
-                                    :value="null"
-                                    disabled
-                                >
+                            Catégorie
+                            <select v-model="categorieId" required>
+                                <option :value="null" disabled>
                                     {{
                                         chargementReferentiels
                                             ? "Chargement..."
-                                            : "Aucun compte"
+                                            : "Choisir une catégorie"
                                     }}
                                 </option>
-                                <option
-                                    v-for="c in comptes"
-                                    :key="c.id"
-                                    :value="c.id"
-                                >
-                                    {{ c.nom }}
-                                </option>
+                                <optgroup label="Dépenses">
+                                    <option
+                                        v-for="c in categoriesDepenses"
+                                        :key="c.id"
+                                        :value="c.id"
+                                    >
+                                        {{ c.nom }}
+                                    </option>
+                                </optgroup>
+                                <optgroup label="Revenus">
+                                    <option
+                                        v-for="c in categoriesRevenus"
+                                        :key="c.id"
+                                        :value="c.id"
+                                    >
+                                        {{ c.nom }}
+                                    </option>
+                                </optgroup>
                             </select>
                         </label>
-                    </div>
+
+                        <LibellesDeCategorieComponent
+                            v-if="libelleExistant === null"
+                            :categorie-id="categorieId"
+                            @choisir="choisirLibelle"
+                        />
+
+                        <div class="deux-colonnes">
+                            <ChampDateComponent
+                                id="saisie-date"
+                                v-model="date"
+                                label="Date"
+                                :periodes="periodes"
+                            />
+
+                            <label class="champ">
+                                Compte
+                                <select v-model="compteId" required>
+                                    <option
+                                        v-if="comptes.length === 0"
+                                        :value="null"
+                                        disabled
+                                    >
+                                        {{
+                                            chargementReferentiels
+                                                ? "Chargement..."
+                                                : "Aucun compte"
+                                        }}
+                                    </option>
+                                    <option
+                                        v-for="c in comptes"
+                                        :key="c.id"
+                                        :value="c.id"
+                                    >
+                                        {{ c.nom }}
+                                    </option>
+                                </select>
+                            </label>
+                        </div>
+                    </template>
 
                     <label class="champ">
                         Note
@@ -440,6 +649,77 @@ async function enregistrer(enAjouterUneAutre: boolean) {
 </template>
 
 <style scoped>
+/* Choix segmenté (charte 7.13) : capsule comme un champ, choix actif plein Sapin et texte blanc */
+.choix-nature {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.choix-nature .intitule {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.segments {
+    display: flex;
+    gap: 4px;
+    padding: 3px;
+    border: 1px solid var(--trait-champ);
+    border-radius: var(--rayon-m);
+    background: var(--blanc);
+}
+
+.segments button {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 38px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: var(--rayon-s);
+    background: none;
+    color: var(--encre-douce);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.segments button svg {
+    width: 17px;
+    height: 17px;
+    stroke-width: 2.2;
+}
+
+.segments button:hover {
+    background: var(--vert-50);
+    color: var(--vert-700);
+}
+
+.segments button:focus-visible {
+    outline: 2px solid var(--vert-700);
+    outline-offset: 2px;
+}
+
+.segments button[aria-checked="true"],
+.segments button[aria-checked="true"]:hover {
+    background: var(--vert-700);
+    color: var(--blanc);
+    font-weight: 700;
+}
+
+/* Indisponible : estompé, sans survol ; le clic explique pourquoi */
+.segments button[aria-disabled="true"],
+.segments button[aria-disabled="true"]:hover {
+    background: none;
+    color: var(--encre-estompee);
+    cursor: not-allowed;
+}
+
 .cta-bas {
     position: sticky;
     bottom: 24px;

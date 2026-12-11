@@ -13,6 +13,8 @@ export interface Compte {
     dernierUtilise: boolean;
     // Numéro du compte à la banque : reconnaît ses relevés importés
     numeroBancaire: string | null;
+    // Compte d'épargne (livret, PEA…) : les virements vers lui comptent dans « Mis de côté »
+    epargne: boolean;
 }
 
 export interface Periode {
@@ -42,18 +44,57 @@ export interface Libelle {
     archive: boolean;
 }
 
+// L'autre compte d'un virement, vu depuis l'un de ses côtés
+export interface CompteLie {
+    id: number;
+    nom: string;
+}
+
+// Un côté de virement n'a ni catégorie ni libellé : type DEPENSE pour la sortie, REVENU pour l'entrée
 export interface Operation {
     id: number;
     compteId: number;
     date: string;
     type: TypeOperation;
     montant: number;
-    categorieId: number;
+    categorieId: number | null;
     libelleId: number | null;
     note: string | null;
     recurrenceId: number | null;
     // Texte de la banque, si l'opération vient d'un relevé importé
     libelleBancaire: string | null;
+    // Renseignés pour un côté de virement
+    virementId: number | null;
+    compteLie: CompteLie | null;
+}
+
+// Virement entre deux comptes de l'utilisateur : une sortie et une entrée liées, de même montant
+export interface Virement {
+    id: number;
+    montant: number;
+    sortie: Operation;
+    entree: Operation;
+}
+
+// Date vide : aujourd'hui. Les deux côtés prennent la date et la note saisies
+export interface VirementSaisie {
+    compteDepartId: number;
+    compteArriveeId: number;
+    montant: number;
+    date: string;
+    note: string | null;
+}
+
+// Montant et comptes ; date et note se modifient côté par côté (modifierOperation)
+export interface VirementModification {
+    compteDepartId: number;
+    compteArriveeId: number;
+    montant: number;
+}
+
+export interface OperationsDissociees {
+    depense: Operation;
+    revenu: Operation;
 }
 
 export interface Occurrence {
@@ -86,6 +127,10 @@ export interface TableauDeBord {
     revenus: number;
     depenses: number;
     solde: number;
+    // Un seul compte : net des virements de la période (entrées - sorties) ; null sur tous les comptes
+    virements: number | null;
+    // Tous les comptes : mis de côté sur les comptes d'épargne (négatif : repris) ; null sans compte d'épargne
+    misDeCote: number | null;
     parCategorie: TotalCategorie[];
     aVenir: Occurrence[];
     soldePrevu: number;
@@ -93,11 +138,12 @@ export interface TableauDeBord {
     dernieresOperations: Operation[];
 }
 
+// Côté de virement : ni catégorie ni libellé ; le montant change aussi l'autre côté
 export interface OperationSaisie {
     compteId: number;
     date: string;
     montant: number;
-    categorieId: number;
+    categorieId: number | null;
     libelleId: number | null;
     note: string | null;
 }
@@ -110,6 +156,8 @@ export interface FiltreOperations {
     categorieId?: number;
     libelleId?: number;
     q?: string;
+    // true : seulement les côtés de virement
+    virements?: boolean;
 }
 
 export interface Recurrence {
@@ -151,6 +199,8 @@ export interface CompteSaisie {
     dateSoldeInitial: string;
     archive?: boolean;
     numeroBancaire?: string;
+    // Absent : faux à la création, inchangé en modification
+    epargne?: boolean;
 }
 
 // Nom vide : mois de la date de fin

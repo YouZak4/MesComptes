@@ -30,9 +30,6 @@
     "description" : "Masquer ou réafficher une catégorie ou un libellé fourni",
     "name" : "Masquage"
   }, {
-    "description" : "Dépenses et revenus ; le type est déduit de la catégorie",
-    "name" : "Opérations"
-  }, {
     "description" : "Catégories fournies (communes, masquables) et personnelles",
     "name" : "Catégories"
   }, {
@@ -44,6 +41,12 @@
   }, {
     "description" : "Libellés fournis et personnels, chacun avec une catégorie par défaut",
     "name" : "Libellés"
+  }, {
+    "description" : "Dépenses, revenus et côtés de virement ; le type est déduit de la catégorie, ou du sens du virement",
+    "name" : "Opérations"
+  }, {
+    "description" : "Virements entre deux comptes de l'utilisateur : une sortie et une entrée liées, ni dépense ni revenu",
+    "name" : "Virements"
   } ],
   "paths" : {
     "/auth/login" : {
@@ -322,7 +325,7 @@
         "tags" : [ "Catégories" ]
       },
       "post" : {
-        "operationId" : "creer_5",
+        "operationId" : "creer_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -392,7 +395,7 @@
     "/categories/{id}" : {
       "delete" : {
         "description" : "Supprimée si elle n'a jamais servi, archivée sinon.",
-        "operationId" : "supprimer_4",
+        "operationId" : "supprimer_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -462,7 +465,7 @@
       },
       "put" : {
         "description" : "archive : true archive, false désarchive, absent garde l'état actuel. Le type ne change plus une fois la catégorie utilisée.",
-        "operationId" : "modifier_5",
+        "operationId" : "modifier_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -600,7 +603,7 @@
         "tags" : [ "Comptes" ]
       },
       "post" : {
-        "operationId" : "creer_4",
+        "operationId" : "creer_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -670,7 +673,7 @@
     "/comptes/{id}" : {
       "delete" : {
         "description" : "Supprimé s'il n'a aucune opération, archivé sinon.",
-        "operationId" : "supprimer_3",
+        "operationId" : "supprimer_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -730,7 +733,7 @@
       },
       "put" : {
         "description" : "archive : true archive, false désarchive, absent garde l'état actuel. numeroBancaire : absent le garde, vide le retire.",
-        "operationId" : "modifier_4",
+        "operationId" : "modifier_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1063,7 +1066,7 @@
         "tags" : [ "Libellés" ]
       },
       "post" : {
-        "operationId" : "creer_3",
+        "operationId" : "creer_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1143,7 +1146,7 @@
     "/libelles/{id}" : {
       "delete" : {
         "description" : "Supprimé s'il n'a jamais servi, archivé sinon.",
-        "operationId" : "supprimer_2",
+        "operationId" : "supprimer_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1213,7 +1216,7 @@
       },
       "put" : {
         "description" : "archive : true archive, false désarchive, absent garde l'état actuel.",
-        "operationId" : "modifier_3",
+        "operationId" : "modifier_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1447,7 +1450,7 @@
     },
     "/operations" : {
       "get" : {
-        "description" : "Filtres facultatifs et combinables. q cherche dans la note, le libellé et le libellé bancaire.",
+        "description" : "Filtres facultatifs et combinables. q cherche dans la note, le libellé et le libellé bancaire ; virements=true ne garde que les côtés de virement.",
         "operationId" : "lister_2",
         "parameters" : [ {
           "in" : "query",
@@ -1487,6 +1490,13 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "virements",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
           }
         } ],
         "responses" : {
@@ -1539,7 +1549,7 @@
       },
       "post" : {
         "description" : "Date vide : aujourd'hui. Catégorie vide : celle du libellé. Crée les périodes manquantes pour couvrir sa date.",
-        "operationId" : "creer_2",
+        "operationId" : "creer_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1608,8 +1618,8 @@
     },
     "/operations/{id}" : {
       "delete" : {
-        "description" : "Une opération générée par une récurrence n'est pas recréée.",
-        "operationId" : "supprimer_1",
+        "description" : "Une opération générée par une récurrence n'est pas recréée. Supprimer un côté de virement supprime le virement entier.",
+        "operationId" : "supprimer_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1658,8 +1668,8 @@
         "tags" : [ "Opérations" ]
       },
       "put" : {
-        "description" : "Une opération générée par une récurrence ne change qu'elle-même.",
-        "operationId" : "modifier_2",
+        "description" : "Une opération générée par une récurrence ne change qu'elle-même. Côté de virement : compte, date et note de ce côté seulement ; le montant change aussi l'autre côté ; ni catégorie ni libellé.",
+        "operationId" : "modifier_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1738,7 +1748,7 @@
                 }
               }
             },
-            "description" : "Élément archivé, ou la récurrence a déjà une opération à cette date"
+            "description" : "Élément archivé, la récurrence a déjà une opération à cette date, ou côté de virement avec une catégorie, un libellé ou le compte de l'autre côté"
           }
         },
         "summary" : "Modifie une opération",
@@ -1816,7 +1826,7 @@
                 }
               }
             },
-            "description" : "L'opération fait déjà partie d'une récurrence"
+            "description" : "L'opération fait déjà partie d'une récurrence, ou c'est un côté de virement"
           }
         },
         "summary" : "Répète une opération (« Répéter chaque mois »)",
@@ -1866,7 +1876,7 @@
       },
       "post" : {
         "description" : "Corps vide : la période suivante, d'un mois. Première période : la date de début est obligatoire.",
-        "operationId" : "creer_1",
+        "operationId" : "creer_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1936,7 +1946,7 @@
     "/periodes/{id}" : {
       "put" : {
         "description" : "Déplacer une date déplace aussi la limite de la période voisine.",
-        "operationId" : "modifier_1",
+        "operationId" : "modifier_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2065,7 +2075,7 @@
       },
       "post" : {
         "description" : "Les occurrences passées depuis la date de début sont générées tout de suite.",
-        "operationId" : "creer",
+        "operationId" : "creer_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2135,7 +2145,7 @@
     "/recurrences/{id}" : {
       "delete" : {
         "description" : "Arrêtée à aujourd'hui si elle a généré des opérations (historique conservé), supprimée sinon.",
-        "operationId" : "supprimer",
+        "operationId" : "supprimer_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2195,7 +2205,7 @@
       },
       "put" : {
         "description" : "Ne touche que les occurrences futures ; les opérations déjà générées restent.",
-        "operationId" : "modifier",
+        "operationId" : "modifier_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2777,6 +2787,369 @@
         "summary" : "Change le mot de passe",
         "tags" : [ "Utilisateur" ]
       }
+    },
+    "/virements" : {
+      "post" : {
+        "description" : "Une sortie sur le compte de départ et une entrée sur le compte d'arrivée, à la même date. Date vide : aujourd'hui. Crée les périodes manquantes pour couvrir sa date.",
+        "operationId" : "creer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DtoVirementSaisie"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoVirement"
+                }
+              }
+            },
+            "description" : "Virement créé"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Corps invalide : champ obligatoire manquant, format ou longueur"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "JWT absent, invalide ou expiré (AUTH_REQUIRED, INVALID_TOKEN, TOKEN_EXPIRED)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Compte introuvable"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Même compte au départ et à l'arrivée, compte archivé, ou montant nul une fois arrondi"
+          }
+        },
+        "summary" : "Crée un virement",
+        "tags" : [ "Virements" ]
+      }
+    },
+    "/virements/{id}" : {
+      "delete" : {
+        "operationId" : "supprimer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Virement supprimé"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "JWT absent, invalide ou expiré (AUTH_REQUIRED, INVALID_TOKEN, TOKEN_EXPIRED)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Virement introuvable"
+          }
+        },
+        "summary" : "Supprime un virement et ses deux côtés",
+        "tags" : [ "Virements" ]
+      },
+      "get" : {
+        "operationId" : "lire",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoVirement"
+                }
+              }
+            },
+            "description" : "Virement"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "JWT absent, invalide ou expiré (AUTH_REQUIRED, INVALID_TOKEN, TOKEN_EXPIRED)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Virement introuvable"
+          }
+        },
+        "summary" : "Lit un virement et ses deux côtés",
+        "tags" : [ "Virements" ]
+      },
+      "put" : {
+        "description" : "Changer un compte déplace le côté correspondant. Dates et notes se modifient par PUT /operations/{id}.",
+        "operationId" : "modifier",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DtoVirementModification"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoVirement"
+                }
+              }
+            },
+            "description" : "Virement modifié"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Corps invalide : champ obligatoire manquant, format ou longueur"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "JWT absent, invalide ou expiré (AUTH_REQUIRED, INVALID_TOKEN, TOKEN_EXPIRED)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Virement ou compte introuvable"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Même compte au départ et à l'arrivée, compte archivé, ou montant nul une fois arrondi"
+          }
+        },
+        "summary" : "Modifie le montant et les comptes d'un virement",
+        "tags" : [ "Virements" ]
+      }
+    },
+    "/virements/{id}/dissocier" : {
+      "post" : {
+        "description" : "La sortie prend la catégorie de dépense choisie, l'entrée la catégorie de revenu ; le reste ne change pas.",
+        "operationId" : "dissocier",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DtoDissociationSaisie"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoOperationsDissociees"
+                }
+              }
+            },
+            "description" : "La dépense et le revenu obtenus"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Corps invalide : champ obligatoire manquant, format ou longueur"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "JWT absent, invalide ou expiré (AUTH_REQUIRED, INVALID_TOKEN, TOKEN_EXPIRED)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Virement ou catégorie introuvable"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Catégorie archivée ou du mauvais type"
+          }
+        },
+        "summary" : "Dissocie un virement en une dépense et un revenu",
+        "tags" : [ "Virements" ]
+      }
     }
   },
   "components" : {
@@ -2939,6 +3312,9 @@
           "dernierUtilise" : {
             "type" : "boolean"
           },
+          "epargne" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "integer",
             "format" : "int64"
@@ -2957,6 +3333,18 @@
           }
         }
       },
+      "DtoCompteLie" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nom" : {
+            "type" : "string"
+          }
+        }
+      },
       "DtoCompteSaisie" : {
         "type" : "object",
         "properties" : {
@@ -2966,6 +3354,9 @@
           "dateSoldeInitial" : {
             "type" : "string",
             "format" : "date"
+          },
+          "epargne" : {
+            "type" : "boolean"
           },
           "nom" : {
             "type" : "string",
@@ -2982,6 +3373,20 @@
           }
         },
         "required" : [ "dateSoldeInitial", "nom", "soldeInitial" ]
+      },
+      "DtoDissociationSaisie" : {
+        "type" : "object",
+        "properties" : {
+          "categorieEntreeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "categorieSortieId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "categorieEntreeId", "categorieSortieId" ]
       },
       "DtoImportSaisie" : {
         "type" : "object",
@@ -3234,6 +3639,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "compteLie" : {
+            "$ref" : "#/components/schemas/DtoCompteLie"
+          },
           "date" : {
             "type" : "string",
             "format" : "date"
@@ -3262,6 +3670,10 @@
           "type" : {
             "type" : "string",
             "enum" : [ "DEPENSE", "REVENU" ]
+          },
+          "virementId" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -3296,6 +3708,17 @@
           }
         },
         "required" : [ "compteId", "montant" ]
+      },
+      "DtoOperationsDissociees" : {
+        "type" : "object",
+        "properties" : {
+          "depense" : {
+            "$ref" : "#/components/schemas/DtoOperation"
+          },
+          "revenu" : {
+            "$ref" : "#/components/schemas/DtoOperation"
+          }
+        }
       },
       "DtoPeriode" : {
         "type" : "object",
@@ -3561,6 +3984,9 @@
               "$ref" : "#/components/schemas/DtoOperation"
             }
           },
+          "misDeCote" : {
+            "type" : "number"
+          },
           "parCategorie" : {
             "type" : "array",
             "items" : {
@@ -3588,6 +4014,9 @@
             "type" : "number"
           },
           "soldePrevu" : {
+            "type" : "number"
+          },
+          "virements" : {
             "type" : "number"
           }
         }
@@ -3661,6 +4090,71 @@
           }
         },
         "required" : [ "code", "jeton" ]
+      },
+      "DtoVirement" : {
+        "type" : "object",
+        "properties" : {
+          "entree" : {
+            "$ref" : "#/components/schemas/DtoOperation"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "montant" : {
+            "type" : "number"
+          },
+          "sortie" : {
+            "$ref" : "#/components/schemas/DtoOperation"
+          }
+        }
+      },
+      "DtoVirementModification" : {
+        "type" : "object",
+        "properties" : {
+          "compteArriveeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "compteDepartId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "montant" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0,
+            "maximum" : 9999999999.99
+          }
+        },
+        "required" : [ "compteArriveeId", "compteDepartId", "montant" ]
+      },
+      "DtoVirementSaisie" : {
+        "type" : "object",
+        "properties" : {
+          "compteArriveeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "compteDepartId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "montant" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0,
+            "maximum" : 9999999999.99
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "compteArriveeId", "compteDepartId", "montant" ]
       }
     },
     "securitySchemes" : {

@@ -53,7 +53,8 @@ public class TableauDeBordService {
      * @param utilisateurId id de l'utilisateur connecté
      * @param periodeId     période affichée ; vide : celle qui contient aujourd'hui, sinon la dernière
      * @param compteId      compte affiché ; vide : tous les comptes, archivés compris
-     * @return totaux, totaux par catégorie, occurrences à venir, soldes prévus et dernières opérations
+     * @return totaux hors virements, totaux par catégorie, virements du compte ou mis de côté, occurrences à venir,
+     * soldes prévus et dernières opérations
      */
     @Transactional(readOnly = true)
     public DtoTableauDeBord construire(UUID utilisateurId, Long periodeId, Long compteId) {
@@ -88,6 +89,8 @@ public class TableauDeBordService {
         BigDecimal revenus = somme(parCategorie, TypeOperation.REVENU);
         BigDecimal depenses = somme(parCategorie, TypeOperation.DEPENSE);
         BigDecimal solde = revenus.subtract(depenses);
+        BigDecimal virements = compteId == null ? null : virementsNets(utilisateurId, compteId, periode);
+        BigDecimal misDeCote = compteId == null ? misDeCote(utilisateurId, periode) : null;
 
         List<DtoOccurrence> aVenir = occurrencesAVenir(utilisateurId, compteId, periode);
         BigDecimal netAVenir = aVenir.stream()
@@ -95,7 +98,7 @@ public class TableauDeBordService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         List<DtoOperation> dernieres = operationService
-                .lister(utilisateurId, new FiltreOperations(periode.getId(), compteId, null, null, null)).stream()
+                .lister(utilisateurId, new FiltreOperations(periode.getId(), compteId, null, null, null, null)).stream()
                 .limit(NB_DERNIERES_OPERATIONS)
                 .toList();
 
@@ -105,6 +108,7 @@ public class TableauDeBordService {
                 suivante.map(Periode::getId).orElse(null),
                 compteId,
                 revenus, depenses, solde,
+                virements, misDeCote,
                 parCategorie,
                 aVenir,
                 solde.add(netAVenir),
@@ -124,6 +128,23 @@ public class TableauDeBordService {
             if (compteId == null || compteId.equals(ligne[0])) totaux.merge((Long) ligne[1], (BigDecimal) ligne[2], BigDecimal::add);
         }
         return totaux;
+    }
+
+    // Entrées - sorties de virement du compte sur la période
+    private BigDecimal virementsNets(UUID utilisateurId, Long compteId, Periode periode) {
+        return operationRepository.virementsNetsParCompte(utilisateurId, TypeOperation.REVENU, periode.getDateDebut(), periode.getDateFin()).stream()
+                .filter(ligne -> compteId.equals(ligne[0]))
+                .map(ligne -> (BigDecimal) ligne[1])
+                .findFirst()
+                .orElse(BigDecimal.ZERO);
+    }
+
+    // Vide si l'utilisateur n'a aucun compte d'épargne, archivés compris
+    private BigDecimal misDeCote(UUID utilisateurId, Periode periode) {
+        if (!compteRepository.existsByUtilisateurIdAndEpargneTrue(utilisateurId)) return null;
+        BigDecimal misDeCote = operationRepository.misDeCote(utilisateurId, TypeOperation.DEPENSE, TypeOperation.REVENU,
+                periode.getDateDebut(), periode.getDateFin());
+        return misDeCote == null ? BigDecimal.ZERO : misDeCote;
     }
 
     private static BigDecimal somme(List<DtoTotalCategorie> totaux, TypeOperation type) {

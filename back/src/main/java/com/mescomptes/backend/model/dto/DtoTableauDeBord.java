@@ -25,6 +25,12 @@ public class DtoTableauDeBord {
     private BigDecimal revenus;
     private BigDecimal depenses;
     private BigDecimal solde;
+    // Virements exclus des trois chiffres ci-dessus. Un seul compte : net des virements de la période
+    // (entrées - sorties) ; vide sur tous les comptes, où ils s'annulent
+    private BigDecimal virements;
+    // Tous les comptes : virements vers les comptes d'épargne moins ceux qui en reviennent, à la date de la sortie ;
+    // négatif : repris sur l'épargne. Vide sur un seul compte, ou si l'utilisateur n'a aucun compte d'épargne
+    private BigDecimal misDeCote;
 
     // Trié du plus gros total au plus petit
     private List<DtoTotalCategorie> parCategorie;

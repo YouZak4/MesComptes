@@ -21,6 +21,7 @@ const courant: Compte = {
     solde: 100,
     dernierUtilise: true,
     numeroBancaire: null,
+    epargne: false,
 };
 
 const courses: Categorie = {
@@ -103,6 +104,20 @@ describe("useReferentiels", () => {
         it("prend la catégorie si le libellé est inconnu", async () => {
             const r = await referentielsCharges();
             expect(r.titre(operation({ libelleId: 99 }))).toBe("Courses");
+        });
+
+        it("nomme l'autre compte pour un côté de virement", async () => {
+            const r = await referentielsCharges();
+            const cote = {
+                ...operation({ categorieId: undefined }),
+                categorieId: null,
+                type: "DEPENSE" as const,
+                virementId: 7,
+                compteLie: { id: 2, nom: "Livret A" },
+            };
+            expect(r.titre(cote)).toBe("Vers Livret A");
+            expect(r.categorie(cote.categorieId)).toBeUndefined();
+            expect(r.details(cote, true)).toBe("Compte courant");
         });
 
         it("tombe sur « Opération » si la catégorie est inconnue", async () => {

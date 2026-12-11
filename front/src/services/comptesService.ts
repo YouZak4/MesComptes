@@ -10,12 +10,16 @@ import type {
     LibelleSaisie,
     Operation,
     OperationSaisie,
+    OperationsDissociees,
     Periode,
     PeriodeSaisie,
     Recurrence,
     RecurrenceSaisie,
     TableauDeBord,
     TypeMasquable,
+    Virement,
+    VirementModification,
+    VirementSaisie,
 } from "@/types/comptes.ts";
 
 export const comptesService = {
@@ -53,6 +57,40 @@ export const comptesService = {
 
     async creerOperation(saisie: OperationSaisie): Promise<Operation> {
         const response = await api.post<Operation>("/operations", saisie);
+        return response.data;
+    },
+
+    // ── Virements entre comptes ──
+
+    async creerVirement(saisie: VirementSaisie): Promise<Virement> {
+        const response = await api.post<Virement>("/virements", saisie);
+        return response.data;
+    },
+
+    // Montant et comptes ; changer un compte déplace le côté correspondant
+    async modifierVirement(
+        id: number,
+        saisie: VirementModification
+    ): Promise<Virement> {
+        const response = await api.put<Virement>(`/virements/${id}`, saisie);
+        return response.data;
+    },
+
+    // Supprime les deux côtés
+    async supprimerVirement(id: number): Promise<void> {
+        await api.delete(`/virements/${id}`);
+    },
+
+    // La sortie devient une dépense, l'entrée un revenu, dans les catégories choisies
+    async dissocierVirement(
+        id: number,
+        categorieSortieId: number,
+        categorieEntreeId: number
+    ): Promise<OperationsDissociees> {
+        const response = await api.post<OperationsDissociees>(
+            `/virements/${id}/dissocier`,
+            { categorieSortieId, categorieEntreeId }
+        );
         return response.data;
     },
 

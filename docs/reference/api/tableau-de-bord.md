@@ -1,10 +1,12 @@
 ---
-derniere_relecture: 2026-11-25
+derniere_relecture: 2026-12-11
 ---
 
 # Tableau de bord
 
-Synthèse d'une période pour un compte ou tous : revenus, dépenses, totaux par catégorie comparés à la période précédente, récurrences à venir et soldes prévus.
+Synthèse d'une période pour un compte ou tous : revenus, dépenses, totaux par catégorie comparés à la période précédente, virements, récurrences à venir et soldes prévus.
+
+Les [virements](virements.md) entre comptes de l'utilisateur ne sont ni des revenus ni des dépenses : ils n'entrent pas dans `revenus`, `depenses`, `solde` ni `parCategorie`. Sur un compte, ils sont résumés par `virements` ; sur tous les comptes, par `misDeCote`. Ils comptent dans `soldeComptesFinPeriode`, qui est le solde des comptes.
 
 | Méthode | Route | Rôle |
 |---|---|---|
@@ -36,6 +38,8 @@ GET /api/tableau-de-bord?periodeId=7&compteId=3
   "revenus": 2100,
   "depenses": 1234.5,
   "solde": 865.5,
+  "virements": null,
+  "misDeCote": 400,
   "parCategorie": [
     { "categorieId": 1, "nom": "Logement", "type": "DEPENSE", "icone": "🏠", "couleur": "#8D6E63",
       "total": 650, "totalPrecedent": 650, "ecart": 0 }
@@ -54,11 +58,13 @@ GET /api/tableau-de-bord?periodeId=7&compteId=3
 |---|---|
 | `periodePrecedenteId`, `periodeSuivanteId` | Pour naviguer d'une période à l'autre ; `null` aux extrémités. |
 | `compteId` | Compte affiché ; `null` pour tous les comptes. |
-| `revenus`, `depenses` | Sommes des opérations de la période. |
+| `revenus`, `depenses` | Sommes des opérations de la période, virements exclus. |
 | `solde` | `revenus − depenses`. |
+| `virements` | Un seul compte : entrées − sorties de virement de la période (`-500` : 500 € partis vers ses autres comptes). `null` sur tous les comptes, où les deux côtés s'annulent. |
+| `misDeCote` | Tous les comptes : virements d'un compte ordinaire vers un compte d'épargne, moins ceux d'un compte d'épargne vers un compte ordinaire, comptés à la date de la sortie. Négatif : repris sur l'épargne. `null` sur un seul compte, ou si l'utilisateur n'a aucun compte d'épargne (archivés compris). |
 | `parCategorie` | Totaux par catégorie (`DtoTotalCategorie`), du plus gros au plus petit. Une catégorie à zéro sur la période mais présente sur la précédente apparaît aussi, pour l'écart. |
 | `totalPrecedent`, `ecart` | Total de la période précédente (0 s'il n'y en a pas) et `total − totalPrecedent`. |
 | `aVenir` | Occurrences de récurrences pas encore générées d'ici la fin de la période (`DtoOccurrence`). |
 | `soldePrevu` | Solde de la période une fois les occurrences à venir passées. |
-| `soldeComptesFinPeriode` | Solde du ou des comptes à la fin de la période, occurrences à venir comprises. |
+| `soldeComptesFinPeriode` | Solde du ou des comptes à la fin de la période, virements et occurrences à venir compris. |
 | `dernieresOperations` | Les 10 dernières opérations de la période (`DtoOperation`, voir [Opérations](operations.md)). |

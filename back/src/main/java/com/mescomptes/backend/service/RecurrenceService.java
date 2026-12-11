@@ -128,6 +128,7 @@ public class RecurrenceService {
     public DtoRecurrence repeter(UUID utilisateurId, Long operationId, Frequence frequence) {
         Operation operation = operationService.trouver(utilisateurId, operationId);
         if (operation.getRecurrence() != null) throw new BusinessRuleException("Cette opération fait déjà partie d'une récurrence.");
+        if (operation.estUnVirement()) throw new BusinessRuleException("Un virement ne peut pas encore être répété.");
         SaisieOperationResolver.Resolue saisie = resolver.resoudre(utilisateurId, new SaisieOperationResolver.Saisie(
                 operation.getCompte().getId(), operation.getCategorie().getId(),
                 operation.getLibelle() == null ? null : operation.getLibelle().getId(), operation.getMontant()), null);

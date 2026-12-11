@@ -25,4 +25,6 @@ public class DtoCompteSaisie {
     // Numéro du compte à la banque (relevés OFX). Absent (null) : inchangé ; vide : retiré
     @Size(max = 50, message = "Le numéro bancaire ne doit pas dépasser 50 caractères.")
     private String numeroBancaire;
+    // Compte d'épargne (livret, PEA…). Absent (null) : faux à la création, inchangé en modification
+    private Boolean epargne;
 }

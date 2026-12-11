@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -38,18 +39,43 @@ public interface OperationRepository extends JpaRepository<Operation, Long>, Jpa
     List<Object[]> sommeMouvementsParCompteJusqua(@Param("utilisateurId") UUID utilisateurId, @Param("revenu") TypeOperation revenu,
                                                    @Param("jusqua") LocalDate jusqua);
 
-    // Totaux des opérations de l'utilisateur entre deux dates incluses : [compteId, categorieId, total]
+    // Totaux des dépenses et revenus de l'utilisateur entre deux dates incluses, virements exclus : [compteId, categorieId, total]
     @Query("""
             SELECT o.compte.id, o.categorie.id, SUM(o.montant)
             FROM Operation o
-            WHERE o.compte.utilisateur.id = :utilisateurId AND o.date BETWEEN :debut AND :fin
+            WHERE o.compte.utilisateur.id = :utilisateurId AND o.virement IS NULL AND o.date BETWEEN :debut AND :fin
             GROUP BY o.compte.id, o.categorie.id
             """)
     List<Object[]> totauxParCompteEtCategorie(@Param("utilisateurId") UUID utilisateurId,
                                               @Param("debut") LocalDate debut, @Param("fin") LocalDate fin);
 
-    // Dernière opération saisie par l'utilisateur (id le plus grand), pour proposer son compte par défaut
-    Optional<Operation> findFirstByCompte_Utilisateur_IdOrderByIdDesc(UUID utilisateurId);
+    // Net des virements de chaque compte entre deux dates incluses (entrées - sorties) : [compteId, net]
+    @Query("""
+            SELECT o.compte.id, SUM(CASE WHEN o.type = :revenu THEN o.montant ELSE -o.montant END)
+            FROM Operation o
+            WHERE o.compte.utilisateur.id = :utilisateurId AND o.virement IS NOT NULL AND o.date BETWEEN :debut AND :fin
+            GROUP BY o.compte.id
+            """)
+    List<Object[]> virementsNetsParCompte(@Param("utilisateurId") UUID utilisateurId, @Param("revenu") TypeOperation revenu,
+                                          @Param("debut") LocalDate debut, @Param("fin") LocalDate fin);
+
+    // Mis de côté entre deux dates incluses, à la date de la sortie : virements d'un compte ordinaire vers un compte
+    // d'épargne, moins ceux d'un compte d'épargne vers un compte ordinaire. Null s'il n'y a aucun virement.
+    @Query("""
+            SELECT SUM(CASE
+                    WHEN sortie.compte.epargne = false AND entree.compte.epargne = true THEN sortie.montant
+                    WHEN sortie.compte.epargne = true AND entree.compte.epargne = false THEN -sortie.montant
+                    ELSE 0 END)
+            FROM Operation sortie, Operation entree
+            WHERE sortie.virement = entree.virement AND sortie.type = :depense AND entree.type = :revenu
+              AND sortie.compte.utilisateur.id = :utilisateurId AND sortie.date BETWEEN :debut AND :fin
+            """)
+    BigDecimal misDeCote(@Param("utilisateurId") UUID utilisateurId, @Param("depense") TypeOperation depense,
+                         @Param("revenu") TypeOperation revenu, @Param("debut") LocalDate debut, @Param("fin") LocalDate fin);
+
+    // Dernière dépense ou dernier revenu saisi par l'utilisateur (id le plus grand), pour proposer son compte par défaut.
+    // Les virements n'y entrent pas : un virement vers le livret ne fait pas du livret le compte de la prochaine dépense.
+    Optional<Operation> findFirstByCompte_Utilisateur_IdAndVirementIsNullOrderByIdDesc(UUID utilisateurId);
 
     boolean existsByRecurrenceIdAndDate(Long recurrenceId, LocalDate date);
 
@@ -63,10 +89,11 @@ public interface OperationRepository extends JpaRepository<Operation, Long>, Jpa
 
     boolean existsByCompteIdAndIdentifiantBancaireAndIdNot(Long compteId, String identifiantBancaire, Long id);
 
-    // Opérations sans identifiant bancaire d'un compte, entre deux dates : candidates au rapprochement d'un import
+    // Dépenses et revenus sans identifiant bancaire d'un compte, entre deux dates : candidates au rapprochement d'un import.
+    // Un côté de virement n'est jamais rapproché d'une ligne ordinaire (même nature exigée).
     @Query("""
             SELECT o FROM Operation o JOIN FETCH o.categorie LEFT JOIN FETCH o.libelle LEFT JOIN FETCH o.recurrence
-            WHERE o.compte.id = :compteId AND o.identifiantBancaire IS NULL AND o.date BETWEEN :debut AND :fin""")
+            WHERE o.compte.id = :compteId AND o.identifiantBancaire IS NULL AND o.virement IS NULL AND o.date BETWEEN :debut AND :fin""")
     List<Operation> candidatesAuRapprochement(@Param("compteId") Long compteId, @Param("debut") LocalDate debut,
                                               @Param("fin") LocalDate fin);
 

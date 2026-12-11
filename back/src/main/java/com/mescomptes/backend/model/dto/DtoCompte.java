@@ -22,4 +22,6 @@ public class DtoCompte {
     private boolean dernierUtilise;
     // Numéro du compte à la banque, pour reconnaître ses relevés importés ; null si non renseigné
     private String numeroBancaire;
+    // Compte d'épargne : les virements vers lui comptent dans « Mis de côté »
+    private boolean epargne;
 }

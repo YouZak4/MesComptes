@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-12-10
+derniere_relecture: 2026-12-11
 ---
 
 # Architecture du front
@@ -27,7 +27,7 @@ flowchart LR
 | `stores/` | Stores Pinia en syntaxe setup (`defineStore("nom", () => { … })`) |
 | `composables/` | `useReferentiels` : comptes, catégories et libellés partagés entre les écrans |
 | `types/` | Types TypeScript alignés sur les DTO du back (`comptes.ts`, `utilisateur.ts`, `imports.ts`) |
-| `utils/` | Formatage (`format.ts`), messages d'erreur (`erreurs.ts`), validation (`validation.ts`), lignes de l'écran d'import (`import.ts`)… |
+| `utils/` | Formatage (`format.ts`), messages d'erreur (`erreurs.ts`), validation (`validation.ts`), lignes de l'écran d'import (`import.ts`), virements (`virements.ts`)… |
 | `styles/` | `theme.css` : variables CSS de la charte « Sapin » |
 
 ## Import d'un relevé
@@ -41,6 +41,16 @@ L'écran `importView.vue` (route `/import`, `?compte=` pour présélectionner un
 Sur cet écran, le pied (totaux et bouton « Importer ») est collant, et le bouton « Nouvelle opération » n'est pas affiché : la route porte `meta.sansSaisieRapide`, lu par `App.vue`.
 
 Un libellé tapé qui n'existe pas encore est créé avec la catégorie de sa ligne, juste avant l'import. Le libellé bancaire s'affiche toujours en texte, jamais par `v-html`.
+
+## Virements entre comptes
+
+Un [virement](../../explanation/virements-entre-comptes.md) arrive au front comme deux opérations, chacune avec `virementId` et `compteLie` ; `utils/virements.ts` les reconnaît et les nomme (« Vers Livret A », « Depuis Compte courant »).
+
+- **Saisie rapide** (`SaisieRapideComponent.vue`) : un choix « Dépense ou revenu » / « Virement » en tête de la fenêtre. « Virement » demande deux comptes non archivés ; sinon il est grisé et explique d'ajouter un compte dans Réglages. Modifier un côté rouvre la fenêtre en virement : un changement de compte passe par `PUT /virements/{id}`, puis la date, la note et le montant par `PUT /operations/{id}`.
+- **Pastille** : un côté de virement n'a pas de catégorie ; `PastilleCategorieComponent` (prop `virement`) affiche les flèches `ArrowLeftRight` dans le couple neutre.
+- **Opérations** : entrée « Virements » dans le filtre des catégories (`?categorie=virements` dans l'URL, `virements=true` vers l'API), côtés exclus des revenus et dépenses du résumé, suppression confirmée « des deux comptes », action « Dissocier » qui demande une catégorie de dépense et une de revenu.
+- **Tableau de bord** : ligne « Virements » sous les indicateurs d'un compte ; quatrième indicateur « Mis de côté » (ou « Repris sur l'épargne ») sur « Tous les comptes » si l'utilisateur a un compte d'épargne.
+- **Réglages** : case « Compte d'épargne » sur chaque compte, et badge « Épargne » dans la liste.
 
 ## Appels à l'API
 
