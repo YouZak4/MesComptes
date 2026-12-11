@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-12-10
+derniere_relecture: 2026-12-11
 ---
 
 # Les objets du back MesComptes
@@ -80,7 +80,7 @@ Il y en a deux sortes :
 - **fournie** (`utilisateur` vide) : fait partie de la liste par défaut, est commune à tous, n'est pas modifiable mais peut être masquée ;
 - **personnelle** (`utilisateur` renseigné) : créée par l'utilisateur, modifiable. Si elle est déjà utilisée, elle est archivée plutôt que supprimée.
 
-Unicité du nom : avant chaque enregistrement, `nom` est nettoyé (espaces en trop retirés) et `nomNormalise` est calculé en minuscules. La contrainte `(utilisateur_id, nom_normalise)` empêche d'avoir « Courses » et « courses  » chez le même utilisateur. C'est la classe utilitaire `Noms` qui fait ce nettoyage.
+Unicité du nom : avant chaque enregistrement, `nom` est nettoyé (espaces en trop retirés) et `nomNormalise` est calculé en minuscules et sans accents. La contrainte `(utilisateur_id, nom_normalise)` empêche d'avoir « Courses » et « courses  » chez le même utilisateur ; le service refuse en plus un nom déjà pris par un élément fourni (« Vehicule » à cause de « Véhicule »). C'est la classe utilitaire `Noms` qui fait ce nettoyage. La migration `V5__noms_uniques_sans_accents.sql` a fusionné les doublons d'accent existants : un élément personnel dans le fourni de même nom, deux personnels dans le plus ancien.
 
 ### Libelle (`libelle`)
 
@@ -118,7 +118,7 @@ Un modèle d'opération qui revient tout seul : loyer, salaire, abonnements. Ell
 - `TypeOperation` : `DEPENSE`, `REVENU`.
 - `Frequence` : `MENSUELLE`, `ANNUELLE`.
 - `TypeElement` : `CATEGORIE`, `LIBELLE` (pour le masquage).
-- `EtatLigneImport` : `NOUVELLE`, `DEJA_IMPORTEE`, `ERREUR` (une ligne de relevé à l'analyse).
+- `EtatLigneImport` : `NOUVELLE`, `DEJA_IMPORTEE`, `RAPPROCHEE`, `ERREUR` (une ligne de relevé à l'analyse).
 
 ### Classes d'appui
 
@@ -165,10 +165,11 @@ Le parcours : `DtoRegister` → `DtoInscriptionEnAttente` → (mail) → `DtoVer
 ### Import de relevés
 
 - `DtoAnalyseImport` : le résultat de `POST /imports/analyse`. `compteId` (choisi, ou reconnu par son numéro : `compteReconnu`), `numeroBancaire` lu dans le relevé, plage `dateDebut`/`dateFin` et `lignes`.
-- `DtoLigneAnalysee` : une ligne de l'écran de vérification. `rang` dans le fichier, `identifiantBancaire`, `date`, `type` (déduit du signe), `montant` positif, `libelleBancaire`, `etat`, `erreur`, `virement` (« Virement ? »), `avantSoldeInitial`, `cochee` (nouvelle et pas un virement) et `categorieId` proposée (« Autres dépenses » ou « Autres revenus »).
+- `DtoLigneAnalysee` : une ligne de l'écran de vérification. `rang` dans le fichier, `identifiantBancaire`, `date`, `type` (déduit du signe), `montant` positif, `libelleBancaire`, `etat`, `erreur`, `virement` (« Virement ? »), `avantSoldeInitial`, `cochee` (rapprochée, ou nouvelle et pas un virement), `categorieId` proposée (« Autres dépenses » ou « Autres revenus ») et `rapprochement`.
+- `DtoRapprochement` : l'opération existante qu'une ligne rapprochée complèterait : `operationId`, `date`, `montant` actuel, `nom` (son libellé, à défaut sa catégorie) et `recurrence`.
 - `DtoImportSaisie` : le compte, un `numeroBancaire` à mémoriser (facultatif) et les `lignes` retenues (1 à 10 000).
-- `DtoLigneImportSaisie` : une ligne retenue, telle que l'analyse l'a donnée (identifiant, date, type, montant, libellé bancaire), avec la catégorie et le libellé choisis.
-- `DtoResultatImport` : le récapitulatif : `creees`, `dejaPresentes`, et la plage `dateMin`/`dateMax` des opérations créées.
+- `DtoLigneImportSaisie` : une ligne retenue, telle que l'analyse l'a donnée (identifiant, date, type, montant, libellé bancaire), avec la catégorie et le libellé choisis, ou `nouveauLibelle` (libellé tapé, créé avec l'import), ou `operationRapprocheeId` (opération existante à compléter).
+- `DtoResultatImport` : le récapitulatif : `creees`, `dejaPresentes`, `rapprochees`, et la plage `dateMin`/`dateMax` des opérations créées ou rapprochées.
 
 ### Récurrences
 

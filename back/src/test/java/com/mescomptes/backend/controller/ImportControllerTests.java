@@ -2,16 +2,24 @@ package com.mescomptes.backend.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mescomptes.backend.model.CustomUserDetails;
+import com.mescomptes.backend.model.entities.Categorie;
 import com.mescomptes.backend.model.entities.Compte;
+import com.mescomptes.backend.model.entities.Libelle;
 import com.mescomptes.backend.model.entities.Operation;
+import com.mescomptes.backend.model.entities.Recurrence;
 import com.mescomptes.backend.model.entities.Utilisateur;
+import com.mescomptes.backend.model.enums.Frequence;
 import com.mescomptes.backend.model.enums.TypeOperation;
+import com.mescomptes.backend.repository.RecurrenceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -19,6 +27,7 @@ import java.util.List;
 
 import static com.mescomptes.backend.importation.RelevesDeTest.fichier;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
@@ -31,6 +40,9 @@ class ImportControllerTests extends ApiTestBase {
 
     private static final String NUMERO = "99999000011111111111";
     private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
+
+    @Autowired
+    private RecurrenceRepository recurrenceRepository;
 
     private Compte courant;
 
@@ -323,6 +335,201 @@ class ImportControllerTests extends ApiTestBase {
     }
 
     @Test
+    void creerUneSeuleFoisUnNouveauLibelleTapeSurPlusieursLignes() throws Exception {
+        List<JsonNode> lignes = cochees(lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId())));
+        ((ObjectNode) lignes.get(0)).put("nouveauLibelle", "Boulangerie du coin");
+        ((ObjectNode) lignes.get(1)).put("nouveauLibelle", "  BOULANGERIE du   coin ");
+
+        importer(moi, saisie(courant.getId(), null, lignes)).andExpect(status().isCreated());
+        List<Libelle> crees = libellesDe(moi);
+        assertThat(crees).extracting(Libelle::getNom).containsExactly("Boulangerie du coin");
+        assertThat(crees.getFirst().getCategorieParDefaut()).isEqualTo(categorieFournie("Autres dépenses"));
+        List<Operation> operations = operationsDe(courant);
+        assertThat(operations.get(0).getLibelle()).isEqualTo(crees.getFirst());
+        assertThat(operations.get(1).getLibelle()).isEqualTo(crees.getFirst());
+    }
+
+    @Test
+    void reprendreLeLibelleExistantQuandLeNouveauLibellePorteSonNom() throws Exception {
+        List<JsonNode> lignes = cochees(lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId())));
+        ((ObjectNode) lignes.get(1)).put("nouveauLibelle", "restaurant");
+
+        importer(moi, saisie(courant.getId(), null, lignes)).andExpect(status().isCreated());
+        assertThat(libellesDe(moi)).isEmpty();
+        Operation cafe = operationsDe(courant).get(1);
+        assertThat(cafe.getLibelle()).isEqualTo(libelleFourni("Restaurant"));
+        // La catégorie choisie sur la ligne est gardée
+        assertThat(cafe.getCategorie()).isEqualTo(categorieFournie("Autres dépenses"));
+    }
+
+    @Test
+    void neCreerAucunLibelleSiUneLigneEstRefusee() throws Exception {
+        List<JsonNode> lignes = cochees(lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId())));
+        ((ObjectNode) lignes.get(0)).put("nouveauLibelle", "Boulangerie du coin");
+        ((ObjectNode) lignes.get(3)).put("categorieId", categorieFournie("Autres dépenses").getId());
+
+        importer(moi, saisie(courant.getId(), null, lignes))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message", endsWith("la catégorie « Autres dépenses » est réservée aux dépenses.")));
+        assertThat(libellesDe(moi)).isEmpty();
+        assertThat(operationsDe(courant)).isEmpty();
+    }
+
+    @Test
+    void validerLeNouveauLibelle() throws Exception {
+        List<JsonNode> lignes = cochees(lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId())));
+        ObjectNode ligne = (ObjectNode) lignes.getFirst();
+
+        ligne.put("nouveauLibelle", "Boulangerie du coin").put("libelleId", libelleFourni("Restaurant").getId());
+        importer(moi, saisie(courant.getId(), null, lignes))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message").value(
+                        "Ligne du 02/09/2026 de 60,33 € : choisissez un libellé existant ou un nouveau libellé, pas les deux."));
+
+        ligne.remove("libelleId");
+        ligne.remove("categorieId");
+        importer(moi, saisie(courant.getId(), null, lignes))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message").value(
+                        "Ligne du 02/09/2026 de 60,33 € : la catégorie d'un nouveau libellé est obligatoire."));
+
+        ligne.put("categorieId", categorieFournie("Autres dépenses").getId()).put("nouveauLibelle", "x".repeat(101));
+        importer(moi, saisie(courant.getId(), null, lignes)).andExpect(status().isBadRequest());
+        assertThat(libellesDe(moi)).isEmpty();
+    }
+
+    // ----- Rapprochement -----
+
+    @Test
+    void rapprocherUneOperationSaisieAuPlusACinqJoursEtDeMemeMontant() throws Exception {
+        Operation loyer = operation(courant, categorieFournie("Logement"), libelleFourni("Loyer"), "2026-08-31", "750.00");
+        operation(courant, categorieFournie("Logement"), null, "2026-08-30", "750.00");
+        // Même montant, mais un revenu : pas de rapprochement avec une dépense
+        operation(courant, categorieFournie("Autres revenus"), null, "2026-09-05", "750.00");
+
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        JsonNode ligne = analyse.get("lignes").get(2);
+        assertThat(ligne.get("etat").asText()).isEqualTo("RAPPROCHEE");
+        assertThat(ligne.get("cochee").asBoolean()).isTrue();
+        assertThat(ligne.get("rapprochement").get("operationId").asLong()).isEqualTo(loyer.getId());
+        assertThat(ligne.get("rapprochement").get("date").asText()).isEqualTo("2026-08-31");
+        assertThat(ligne.get("rapprochement").get("nom").asText()).isEqualTo("Loyer");
+        assertThat(ligne.get("rapprochement").get("recurrence").asBoolean()).isFalse();
+        assertThat(analyse.get("lignes").get(0).get("etat").asText()).isEqualTo("NOUVELLE");
+
+        importer(moi, saisie(courant.getId(), null, cochees(analyse)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.creees").value(3))
+                .andExpect(jsonPath("$.rapprochees").value(1));
+        Operation complete = operationRepository.findById(loyer.getId()).orElseThrow();
+        assertThat(complete.getIdentifiantBancaire()).isEqualTo("FAB0000000003");
+        assertThat(complete.getLibelleBancaire()).isEqualTo("PRLV SEPA LOYER RÉSIDENCE ÉTÉ");
+        assertThat(complete.getDate()).isEqualTo(LocalDate.parse("2026-08-31"));
+        assertThat(complete.getLibelle()).isEqualTo(libelleFourni("Loyer"));
+        assertThat(complete.getMontant()).isEqualByComparingTo("750.00");
+        assertThat(operationsDe(courant)).hasSize(6);
+    }
+
+    @Test
+    void nePasRapprocherAuDelaDeCinqJoursNiUneOperationDejaImportee() throws Exception {
+        operation(courant, categorieFournie("Logement"), null, "2026-08-30", "750.00");
+        Operation importee = operation(courant, categorieFournie("Logement"), null, "2026-09-05", "750.00");
+        importee.setIdentifiantBancaire("AUTRE-RELEVE");
+        operationRepository.save(importee);
+
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        assertThat(analyse.get("lignes").get(2).get("etat").asText()).isEqualTo("NOUVELLE");
+        assertThat(analyse.get("lignes").get(2).get("rapprochement").isNull()).isTrue();
+    }
+
+    @Test
+    void rapprocherUneOperationDeRecurrenceDeMontantVoisinEtLaCorriger() throws Exception {
+        Recurrence recurrence = recurrence(categorieFournie("Salaire"), "2000.00");
+        Operation salaire = operation(courant, categorieFournie("Salaire"), null, "2026-09-25", "2000.00");
+        salaire.setRecurrence(recurrence);
+        operationRepository.save(salaire);
+
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        JsonNode ligne = analyse.get("lignes").get(4);
+        assertThat(ligne.get("etat").asText()).isEqualTo("RAPPROCHEE");
+        assertThat(ligne.get("rapprochement").get("montant").decimalValue()).isEqualByComparingTo("2000.00");
+        assertThat(ligne.get("rapprochement").get("recurrence").asBoolean()).isTrue();
+
+        importer(moi, saisie(courant.getId(), null, cochees(analyse))).andExpect(status().isCreated());
+        Operation complete = operationRepository.findById(salaire.getId()).orElseThrow();
+        assertThat(complete.getMontant()).isEqualByComparingTo("2100.00");
+        assertThat(complete.getDate()).isEqualTo(LocalDate.parse("2026-09-25"));
+        assertThat(complete.getCategorie()).isEqualTo(categorieFournie("Salaire"));
+    }
+
+    @Test
+    void nAccepterUnEcartDeMontantQuePourUneRecurrenceEtAVingtPourCentAuPlus() throws Exception {
+        // Saisie à la main : le montant doit être le même
+        operation(courant, categorieFournie("Salaire"), null, "2026-09-27", "2000.00");
+        // Récurrence, mais 2 100 € est à plus de 20 % de 1 700 €
+        Operation lointaine = operation(courant, categorieFournie("Salaire"), null, "2026-09-28", "1700.00");
+        lointaine.setRecurrence(recurrence(categorieFournie("Salaire"), "1700.00"));
+        operationRepository.save(lointaine);
+
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        assertThat(analyse.get("lignes").get(4).get("etat").asText()).isEqualTo("NOUVELLE");
+    }
+
+    @Test
+    void preferLeMemeMontantPuisLaDateLaPlusProche() throws Exception {
+        Operation voisine = operation(courant, categorieFournie("Logement"), null, "2026-09-04", "750.00");
+        operation(courant, categorieFournie("Logement"), null, "2026-09-01", "750.00");
+        Operation recurrenceProche = operation(courant, categorieFournie("Logement"), null, "2026-09-05", "740.00");
+        recurrenceProche.setRecurrence(recurrence(categorieFournie("Logement"), "740.00"));
+        operationRepository.save(recurrenceProche);
+
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        assertThat(analyse.get("lignes").get(2).get("rapprochement").get("operationId").asLong()).isEqualTo(voisine.getId());
+    }
+
+    @Test
+    void refuserLeRapprochementCreeUneSecondeOperation() throws Exception {
+        operation(courant, categorieFournie("Logement"), null, "2026-09-04", "750.00");
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        List<JsonNode> lignes = cochees(analyse);
+        ((ObjectNode) lignes.get(2)).remove("operationRapprocheeId");
+
+        importer(moi, saisie(courant.getId(), null, lignes))
+                .andExpect(jsonPath("$.creees").value(4))
+                .andExpect(jsonPath("$.rapprochees").value(0));
+        assertThat(operationsDe(courant)).filteredOn(o -> o.getMontant().compareTo(new BigDecimal("750")) == 0).hasSize(2);
+    }
+
+    @Test
+    void refuserUnRapprochementQuiNeCorrespondPlus() throws Exception {
+        Operation loyer = operation(courant, categorieFournie("Logement"), null, "2026-09-04", "750.00");
+        JsonNode analyse = lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId()));
+        loyer.setMontant(new BigDecimal("700.00"));
+        operationRepository.save(loyer);
+
+        importer(moi, saisie(courant.getId(), null, cochees(analyse)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.message", endsWith(
+                        "l'opération proposée au rapprochement ne lui correspond plus. Relancez l'analyse du fichier.")));
+        assertThat(operationsDe(courant)).hasSize(1);
+    }
+
+    @Test
+    void refuserDeRapprocherLOperationDUnAutreOuDUnAutreCompte() throws Exception {
+        Compte chezLAutre = compte(autre, "Courant");
+        Operation sienne = operation(chezLAutre, categorieFournie("Logement"), null, "2026-09-04", "750.00");
+        Operation surLeLivret = operation(compte(moi, "Livret"), categorieFournie("Logement"), null, "2026-09-04", "750.00");
+
+        for (Operation interdite : List.of(sienne, surLeLivret)) {
+            List<JsonNode> lignes = cochees(lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId())));
+            ((ObjectNode) lignes.get(2)).put("operationRapprocheeId", interdite.getId());
+            importer(moi, saisie(courant.getId(), null, lignes)).andExpect(status().isNotFound());
+        }
+        assertThat(operationsDe(courant)).isEmpty();
+        assertThat(operationRepository.findById(sienne.getId()).orElseThrow().getIdentifiantBancaire()).isNull();
+    }
+
+    @Test
     void creerLesPeriodesManquantes() throws Exception {
         importer(moi, saisie(courant.getId(), null, cochees(lire(analyser(moi, "ofx1-windows-1252.ofx", courant.getId())))));
 
@@ -437,6 +644,7 @@ class ImportControllerTests extends ApiTestBase {
             for (String champ : List.of("identifiantBancaire", "date", "type", "montant", "libelleBancaire", "categorieId")) {
                 ligne.set(champ, l.get(champ));
             }
+            if (l.hasNonNull("rapprochement")) ligne.set("operationRapprocheeId", l.get("rapprochement").get("operationId"));
             lignes.add(ligne);
         });
         return lignes;
@@ -448,6 +656,26 @@ class ImportControllerTests extends ApiTestBase {
         if (numeroBancaire != null) corps.put("numeroBancaire", numeroBancaire);
         corps.set("lignes", json.valueToTree(lignes));
         return json.writeValueAsString(corps);
+    }
+
+    private Recurrence recurrence(Categorie categorie, String montant) {
+        Recurrence recurrence = new Recurrence();
+        recurrence.setUtilisateur(moi);
+        recurrence.setCompte(courant);
+        recurrence.setCategorie(categorie);
+        recurrence.setType(categorie.getType());
+        recurrence.setMontant(new BigDecimal(montant));
+        recurrence.setFrequence(Frequence.MENSUELLE);
+        recurrence.setJour(25);
+        recurrence.setDateDebut(LocalDate.parse("2026-01-25"));
+        recurrence.setProchaineOccurrence(LocalDate.parse("2026-10-25"));
+        return recurrenceRepository.save(recurrence);
+    }
+
+    private List<Libelle> libellesDe(Utilisateur utilisateur) {
+        return libelleRepository.findAll().stream()
+                .filter(l -> l.getUtilisateur() != null && l.getUtilisateur().getId().equals(utilisateur.getId()))
+                .toList();
     }
 
     private List<Operation> operationsDe(Compte compte) {

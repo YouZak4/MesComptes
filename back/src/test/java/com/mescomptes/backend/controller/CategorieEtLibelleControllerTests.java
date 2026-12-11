@@ -41,11 +41,13 @@ class CategorieEtLibelleControllerTests extends ApiTestBase {
     }
 
     @Test
-    void refuserUnNomDejaPrisSansTenirCompteDeLaCasseNiDesEspaces() throws Exception {
+    void refuserUnNomDejaPrisSansTenirCompteDeLaCasseDesAccentsNiDesEspaces() throws Exception {
         categoriePerso(moi, "Animaux");
 
         creerCategorie(moi, "  COURSES ").andExpect(status().isConflict());
         creerCategorie(moi, "animaux").andExpect(status().isConflict());
+        creerCategorie(moi, "Animàux").andExpect(status().isConflict());
+        creerCategorie(moi, "Vehicule").andExpect(status().isConflict());
         // Un autre utilisateur peut avoir sa propre catégorie du même nom
         creerCategorie(autre, "Animaux").andExpect(status().isCreated());
     }
@@ -117,6 +119,18 @@ class CategorieEtLibelleControllerTests extends ApiTestBase {
         mvc.perform(en(moi, post("/libelles")).content("""
                         {"nom": "netflix", "categorieId": %d}""".formatted(courses)))
                 .andExpect(status().isConflict());
+        // Les accents ne distinguent pas deux noms : « Équipement moto » est fourni
+        mvc.perform(en(moi, post("/libelles")).content("""
+                        {"nom": "Equipement  MOTO", "categorieId": %d}""".formatted(courses)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Le libellé « Equipement MOTO » existe déjà."));
+    }
+
+    @Test
+    void trouverUnLibelleSansTaperSesAccents() throws Exception {
+        mvc.perform(en(moi, get("/libelles").param("q", "equipement")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].nom").value("Équipement moto"));
     }
 
     @Test

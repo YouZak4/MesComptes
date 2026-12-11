@@ -63,6 +63,13 @@ public interface OperationRepository extends JpaRepository<Operation, Long>, Jpa
 
     boolean existsByCompteIdAndIdentifiantBancaireAndIdNot(Long compteId, String identifiantBancaire, Long id);
 
+    // Opérations sans identifiant bancaire d'un compte, entre deux dates : candidates au rapprochement d'un import
+    @Query("""
+            SELECT o FROM Operation o JOIN FETCH o.categorie LEFT JOIN FETCH o.libelle LEFT JOIN FETCH o.recurrence
+            WHERE o.compte.id = :compteId AND o.identifiantBancaire IS NULL AND o.date BETWEEN :debut AND :fin""")
+    List<Operation> candidatesAuRapprochement(@Param("compteId") Long compteId, @Param("debut") LocalDate debut,
+                                              @Param("fin") LocalDate fin);
+
     // Identifiants des lignes de relevé déjà importées sur un compte, pour écarter les doublons
     @Query("SELECT o.identifiantBancaire FROM Operation o WHERE o.compte.id = :compteId AND o.identifiantBancaire IN :identifiants")
     List<String> identifiantsBancairesExistants(@Param("compteId") Long compteId, @Param("identifiants") Collection<String> identifiants);

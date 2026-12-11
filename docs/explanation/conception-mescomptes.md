@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-11-25
+derniere_relecture: 2026-12-11
 ---
 
 # MesComptes – Document de conception
@@ -54,7 +54,7 @@ La catégorie sert aux totaux ; le libellé dit ce qu'est l'opération et porte 
 - Un **libellé** a un nom et une catégorie par défaut. Sur une opération, la catégorie proposée reste modifiable.
 - Les catégories et libellés **fournis** sont communs à tous les utilisateurs et non modifiables. Chaque utilisateur peut les masquer.
 - Les catégories et libellés **personnels** ne sont visibles que par leur créateur. Un libellé personnel se crée directement depuis la saisie en tapant un nom qui n'existe pas.
-- Les noms sont uniques par utilisateur, sans tenir compte des majuscules ni des espaces en trop (l'Excel contient « grande surface » et « grande surface » avec un espace final).
+- Les noms sont uniques par utilisateur, sans tenir compte des majuscules, des accents ni des espaces en trop (l'Excel contient « grande surface » et « grande surface » avec un espace final ; « Equipement moto » et « Équipement moto » sont le même libellé).
 - Un élément personnel déjà utilisé ne se supprime pas : il s'archive, pour que l'historique garde ses libellés.
 - La catégorie est obligatoire sur une opération ; le libellé est facultatif (dans l'Excel, beaucoup de lignes n'en ont pas).
 

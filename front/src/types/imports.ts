@@ -2,7 +2,19 @@ import type { TypeOperation } from "@/types/comptes.ts";
 
 // Import de relevés OFX : DTO du back (docs/reference/api/imports.md)
 
-export type EtatLigneImport = "NOUVELLE" | "DEJA_IMPORTEE" | "ERREUR";
+export type EtatLigneImport =
+    "NOUVELLE" | "DEJA_IMPORTEE" | "RAPPROCHEE" | "ERREUR";
+
+// Opération déjà sur le compte qu'une ligne rapprochée complète au lieu d'en créer une
+export interface Rapprochement {
+    operationId: number;
+    date: string;
+    // Montant actuel : remplacé par celui de la banque s'il diffère (récurrence)
+    montant: number;
+    // Libellé de l'opération, à défaut sa catégorie
+    nom: string;
+    recurrence: boolean;
+}
 
 // Une ligne du relevé analysé
 export interface LigneAnalysee {
@@ -23,6 +35,8 @@ export interface LigneAnalysee {
     cochee: boolean;
     // « Autres dépenses » ou « Autres revenus »
     categorieId: number | null;
+    // État RAPPROCHEE : l'opération existante proposée
+    rapprochement: Rapprochement | null;
 }
 
 export interface AnalyseImport {
@@ -41,8 +55,13 @@ export interface LigneImportSaisie {
     type: TypeOperation;
     montant: number;
     libelleBancaire: string | null;
-    categorieId: number;
+    // Nul pour une ligne rapprochée : l'opération existante garde la sienne
+    categorieId: number | null;
     libelleId: number | null;
+    // Libellé tapé qui n'existe pas encore : créé par le back avec l'import
+    nouveauLibelle: string | null;
+    // Opération existante à compléter au lieu d'en créer une
+    operationRapprocheeId: number | null;
 }
 
 // numeroBancaire : mémorisé sur le compte (« Reconnaître ce relevé la prochaine fois »)
@@ -55,6 +74,7 @@ export interface ImportSaisie {
 export interface ResultatImport {
     creees: number;
     dejaPresentes: number;
+    rapprochees: number;
     dateMin: string | null;
     dateMax: string | null;
 }

@@ -15,7 +15,9 @@ public class DtoResultatImport {
     private int creees;
     // Lignes écartées car déjà présentes sur le compte (importées entre l'analyse et l'enregistrement, ou en double)
     private int dejaPresentes;
-    // Plage des opérations créées, pour ouvrir la période concernée ; null si aucune
+    // Opérations existantes complétées par une ligne du relevé (rapprochement)
+    private int rapprochees;
+    // Plage des opérations créées ou rapprochées, pour ouvrir la période concernée ; null si aucune
     private LocalDate dateMin;
     private LocalDate dateMax;
 }

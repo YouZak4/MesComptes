@@ -43,14 +43,16 @@ public class ImportController {
         return importService.analyser(utilisateur.getId(), fichier, compteId);
     }
 
-    @Operation(summary = "Importe les lignes retenues", description = "Crée toutes les opérations ou aucune. "
+    @Operation(summary = "Importe les lignes retenues", description = "Crée ou rapproche toutes les opérations, ou aucune. "
             + "Les lignes dont l'identifiant bancaire existe déjà sur le compte sont écartées et comptées. "
+            + "operationRapprocheeId : l'opération existante est complétée au lieu d'en créer une. "
+            + "nouveauLibelle : le libellé est créé avec l'import. "
             + "numeroBancaire renseigné : mémorisé sur le compte.")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Récapitulatif de l'import"),
-            @ApiResponse(responseCode = "404", description = "Compte, catégorie ou libellé introuvable"),
+            @ApiResponse(responseCode = "404", description = "Compte, catégorie, libellé ou opération à rapprocher introuvable"),
             @ApiResponse(responseCode = "409", description = "Numéro bancaire déjà pris par un autre compte, ou import concurrent du même relevé"),
-            @ApiResponse(responseCode = "422", description = "Compte archivé, ou ligne refusée (catégorie d'un autre type, élément archivé) : rien n'est créé")
+            @ApiResponse(responseCode = "422", description = "Compte archivé, ou ligne refusée (catégorie d'un autre type, élément archivé, rapprochement qui ne correspond plus) : rien n'est créé")
     })
     @PostMapping
     public ResponseEntity<DtoResultatImport> importer(@AuthenticationPrincipal CustomUserDetails utilisateur,

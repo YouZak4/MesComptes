@@ -12,6 +12,7 @@ Campagne la plus récente en premier.
 
 | Date | N° | Branche | Bilan |
 |---|---|---|---|
+| 2026-12-11 | 9 | [`feat/import-ofx`](campagnes/2026-12-11-9-feat-import-ofx.md) | Correctifs après l'essai sur de vrais relevés et rapprochement. Aucune régression constatée. Deux défauts corrigés pendant la campagne. |
 | 2026-12-10 | 8 | [`feat/import-ofx`](campagnes/2026-12-10-8-feat-import-ofx.md) | Aucune régression constatée. Trois défauts corrigés : libellé bancaire dans le journal, fichier écrit sur disque, numéro bancaire déjà pris proposé à la mémorisation. |
 | 2026-12-09 | 7 | [`chore/rangement`](campagnes/2026-12-09-7-chore-rangement.md) | Aucune régression constatée. Écrans identiques au pixel près. |
 | 2026-12-09 | 6 | [`fix/base-neuve`](campagnes/2026-12-09-6-fix-base-neuve.md) | Aucune régression constatée. Inscription et tri par nom corrigés sur une base neuve. |

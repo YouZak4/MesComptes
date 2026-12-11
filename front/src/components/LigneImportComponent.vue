@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { ArrowLeftRight, CircleAlert, History } from "@lucide/vue";
+import { ArrowLeftRight, CircleAlert, History, Link2 } from "@lucide/vue";
 import ChampLibelleComponent from "@/components/ChampLibelleComponent.vue";
 import type { Categorie, Libelle } from "@/types/comptes.ts";
-import { importable, type LigneEcran } from "@/utils/import.ts";
-import { formatDateCourte, formatMontantSigne } from "@/utils/format.ts";
+import { aRapprocher, importable, type LigneEcran } from "@/utils/import.ts";
+import {
+    formatDateCourte,
+    formatMontant,
+    formatMontantSigne,
+} from "@/utils/format.ts";
 
 // Une ligne de l'écran de vérification d'un relevé. Le parent garde les lignes et applique les choix
 const props = defineProps<{
@@ -17,9 +21,28 @@ const emit = defineEmits<{
     cocher: [cochee: boolean];
     categorie: [categorieId: number];
     libelle: [texte: string, libelle: Libelle | null];
+    rapprocher: [rapprocher: boolean];
 }>();
 
 const peutImporter = computed(() => importable(props.ligne));
+const rapprochee = computed(() => aRapprocher(props.ligne));
+
+// « Loyer » du 31/08 (récurrence)
+const operationExistante = computed(() => {
+    const r = props.ligne.rapprochement;
+    if (r === null) return "";
+    return `« ${r.nom} » du ${formatDateCourte(r.date)}${r.recurrence ? " (récurrence)" : ""}`;
+});
+
+// Montant de la récurrence corrigé par celui de la banque
+const montantCorrige = computed(() => {
+    const r = props.ligne.rapprochement;
+    return r !== null &&
+        props.ligne.montant !== null &&
+        r.montant !== props.ligne.montant
+        ? r.montant
+        : null;
+});
 
 // Le champ « Libellé » écrit dans ses deux modèles : chacun renvoie l'état complet au parent
 const texteLibelle = computed({
@@ -63,6 +86,14 @@ const intitule = computed(
                     Déjà importée
                 </span>
                 <span
+                    v-else-if="rapprochee"
+                    class="badge"
+                    title="Cette opération existe déjà : la ligne du relevé la complète au lieu d'en créer une seconde."
+                >
+                    <Link2 aria-hidden="true" />
+                    Rapprochée
+                </span>
+                <span
                     v-else-if="ligne.etat === 'ERREUR'"
                     class="badge badge-danger"
                 >
@@ -70,7 +101,7 @@ const intitule = computed(
                     Illisible
                 </span>
                 <span
-                    v-if="ligne.virement && peutImporter"
+                    v-if="ligne.virement && peutImporter && !rapprochee"
                     class="badge badge-alerte"
                     title="Ressemble à un virement entre vos comptes : décochée pour ne pas compter deux fois la somme. Cochez-la pour l'importer comme une opération ordinaire."
                 >
@@ -97,7 +128,34 @@ const intitule = computed(
 
         <p v-if="ligne.erreur" class="erreur">{{ ligne.erreur }}</p>
 
-        <div v-if="peutImporter && ligne.cochee" class="classement">
+        <!-- Rapprochement : l'opération existante, et le choix de la garder ou d'en créer une autre -->
+        <div
+            v-if="ligne.rapprochement && peutImporter && ligne.cochee"
+            class="rapprochement"
+        >
+            <p v-if="rapprochee" class="aide">
+                Complète {{ operationExistante }}
+                <template v-if="montantCorrige !== null">
+                    · montant corrigé : {{ formatMontant(montantCorrige) }} →
+                    {{ formatMontant(ligne.montant ?? 0) }}
+                </template>
+            </p>
+            <p v-else class="aide">
+                Sera créée en plus de {{ operationExistante }}
+            </p>
+            <button
+                type="button"
+                class="btn btn-discret"
+                @click="emit('rapprocher', !rapprochee)"
+            >
+                {{ rapprochee ? "Créer une autre opération" : "Rapprocher" }}
+            </button>
+        </div>
+
+        <div
+            v-if="peutImporter && ligne.cochee && !rapprochee"
+            class="classement"
+        >
             <label class="champ">
                 Catégorie
                 <select
@@ -172,6 +230,20 @@ const intitule = computed(
 .erreur {
     flex-basis: 100%;
     margin: 0 0 0 30px;
+}
+
+.rapprochement {
+    flex-basis: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding-left: 30px;
+}
+
+.rapprochement .aide {
+    margin: 0;
 }
 
 /* Catégorie et libellé, sous la ligne, alignés après la case */

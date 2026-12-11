@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-12-10
+derniere_relecture: 2026-12-11
 ---
 
 # Import de relevés bancaires (OFX)
@@ -102,7 +102,7 @@ L'écran est le filet de sécurité : rien n'est enregistré avant que l'utilisa
 - **Une ligne par opération** : case à cocher, date, libellé bancaire complet, montant coloré selon le sens, libellé MesComptes (autocomplétion de la saisie rapide), catégorie, et un badge d'état :
   - **Nouvelle** : cochée par défaut ;
   - **Déjà importée** : même identifiant déjà présent, décochée et grisée ;
-  - **Rapprochée** (lot 2) : correspond à une opération déjà saisie ou générée par une récurrence, qui sera complétée au lieu d'être dupliquée ;
+  - **Rapprochée** : correspond à une opération déjà saisie ou générée par une récurrence, qui sera complétée au lieu d'être dupliquée ; cochée par défaut, l'opération existante est rappelée sous la ligne, avec un bouton « Créer une autre opération » pour refuser ;
   - **Virement ?** : ressemble à un virement entre comptes (voir [règle 9](#9-virements-entre-ses-propres-comptes)).
 - **Actions groupées** : sélectionner plusieurs lignes et leur appliquer un libellé ou une catégorie.
 - **Filtres** : « À compléter » (lignes encore en catégorie « Autres »), « Tout ».
@@ -145,6 +145,7 @@ L'écran est le filet de sécurité : rien n'est enregistré avant que l'utilisa
 
 - La catégorie est obligatoire, le libellé facultatif, comme pour la saisie.
 - Lot 1 : chaque ligne part avec « Autres dépenses » ou « Autres revenus » selon son sens ; l'utilisateur corrige ligne par ligne ou en lot.
+- Un libellé tapé qui n'existe pas encore est créé par l'import lui-même, avec la catégorie de sa ligne. S'il existe déjà sous une autre écriture (majuscules, accents, espaces), le libellé existant est repris.
 - Lot 3 : l'application propose, dans cet ordre :
   1. une **règle mémorisée** par l'utilisateur (« un libellé bancaire qui contient AUCHAN → libellé Supermarché ») ;
   2. un libellé dont le nom apparaît dans le libellé bancaire (« NETFLIX » → Netflix) ;
@@ -159,14 +160,17 @@ L'écran est le filet de sécurité : rien n'est enregistré avant que l'utilisa
 - Sans `FITID` dans le fichier, l'identifiant est remplacé par une empreinte calculée sur la date, le montant signé et le libellé bancaire. Deux lignes identiques le même jour (deux cafés à 2 €) sont alors distinguées par leur ordre dans le fichier.
 - Les doublons sont revérifiés au moment de l'enregistrement, pas seulement à l'analyse.
 
-### 8. Rapprochement avec les opérations existantes (lot 2)
+### 8. Rapprochement avec les opérations existantes
 
 Les récurrences créent déjà le loyer, le salaire ou les abonnements, et l'utilisateur a pu saisir certaines dépenses à la main. Les importer à nouveau les compterait deux fois.
 
-- Une ligne est rapprochée d'une opération existante **sans identifiant bancaire**, sur le même compte, de même sens et de même montant, datée à 5 jours au plus d'écart. S'il y a plusieurs candidates, la plus proche en date. Exemple : un loyer créé par sa récurrence le 05/09 et prélevé par la banque le 08/09 est rapproché.
+- Une ligne est rapprochée d'une opération existante **sans identifiant bancaire**, sur le même compte, de même sens, datée à 5 jours au plus d'écart, et de même montant. Exemple : un loyer créé par sa récurrence le 05/09 et prélevé par la banque le 08/09 est rapproché.
+- Une opération **créée par une récurrence** est aussi rapprochée si son montant s'écarte de 20 % au plus de celui de la banque : un salaire ou une allocation varie d'un mois à l'autre (114,02 € prévus, 109,23 € versés). Une opération saisie à la main doit avoir le même montant : deux dépenses de montants voisins sont souvent deux dépenses différentes.
+- Chaque opération n'est rapprochée que d'une ligne, et chaque ligne d'une opération. Le même montant passe d'abord, puis la date la plus proche.
 - Un écart plus large confondrait des dépenses différentes de même montant (deux pleins à 60 € à une semaine d'intervalle) ; un écart plus court laisserait passer les prélèvements décalés par un week-end ou un jour férié.
-- Rapprocher = l'opération existante reçoit l'identifiant et le libellé bancaires ; sa date, son libellé et sa catégorie ne changent pas. Aucune opération n'est créée.
-- L'utilisateur peut refuser un rapprochement : la ligne redevient « Nouvelle ».
+- Rapprocher = l'opération existante reçoit l'identifiant et le libellé bancaires, et le montant de la banque s'il diffère ; sa date, son libellé, sa catégorie et sa note ne changent pas. Aucune opération n'est créée. La récurrence elle-même n'est pas modifiée.
+- L'utilisateur peut refuser un rapprochement : la ligne est alors créée comme une nouvelle opération, avec sa catégorie et son libellé.
+- À l'enregistrement, le rapprochement est revérifié : une opération modifiée ou rapprochée entre-temps fait refuser l'import, qui est à relancer.
 
 ### 9. Virements entre ses propres comptes
 
@@ -184,7 +188,7 @@ Les virements entre comptes ne sont pas dans la V1. Un relevé en contient pourt
 
 ### 11. Enregistrement
 
-- Tout ou rien : les lignes cochées sont créées dans une seule transaction.
+- Tout ou rien : les lignes cochées sont créées ou rapprochées, et les nouveaux libellés créés, dans une seule transaction. Si une ligne est refusée, rien ne reste, pas même un libellé.
 - Une opération importée est ensuite une opération comme les autres : modifiable et supprimable. La supprimer libère son identifiant, elle pourra être réimportée.
 - Un import entier ne s'annule pas d'un coup : aucune trace des imports n'est gardée. Une opération importée par erreur se supprime comme les autres. À revoir si le besoin apparaît.
 
@@ -228,7 +232,7 @@ Chaque lot est une branche `feat/…`, livrable seule, avec ses tests et sa camp
 | Lot | Contenu | Valeur pour l'utilisateur |
 |---|---|---|
 | 1. Import OFX | Lecteur OFX 1 et 2, rattachement au compte, écran de vérification, doublons par identifiant, catégorie choisie à la main ou en lot, enregistrement | Rattraper un mois en quelques minutes au lieu d'une heure |
-| 2. Rapprochement | Rapprochement avec les opérations saisies et récurrentes, contrôle du solde, recul de la date du solde initial | Importer sans doubler le loyer ni le salaire |
+| 2. Rapprochement | Rapprochement avec les opérations saisies et récurrentes (livré avec les correctifs du lot 1), contrôle du solde, recul de la date du solde initial | Importer sans doubler le loyer ni le salaire |
 | 3. Propositions | Règles mémorisées, recherche du libellé dans le texte bancaire, écran des règles | Un relevé du mois classé presque tout seul |
 | 4. Plus tard | CSV avec choix des colonnes, relevés de carte à débit différé | Banques ou comptes sans OFX |
 
@@ -256,8 +260,9 @@ Un lot est terminé quand ses critères sont vérifiés dans la campagne de test
 1. Un loyer créé par une récurrence le 05 et prélevé le 08 est « Rapprochée » ; prélevé le 11, il est « Nouvelle ».
 2. Un loyer rapproché : après import, il n'existe qu'une opération, avec son identifiant bancaire.
 3. Refuser le rapprochement crée une seconde opération.
-4. Des lignes antérieures à la date du solde initial déclenchent la proposition de recul ; acceptée, le solde de l'application égale celui de la banque.
-5. Le récapitulatif affiche le solde de la banque, celui de l'application et l'écart.
+4. Une allocation créée par une récurrence à 114,02 € et versée 109,23 € est rapprochée, et passe à 109,23 € ; une saisie à la main de montant différent ne l'est pas.
+5. Des lignes antérieures à la date du solde initial déclenchent la proposition de recul ; acceptée, le solde de l'application égale celui de la banque.
+6. Le récapitulatif affiche le solde de la banque, celui de l'application et l'écart.
 
 ### Lot 3
 
@@ -279,7 +284,9 @@ Questions de départ tranchées par Romain le 2026-12-09.
 | 3 | Date des paiements par carte ([règle 4](#4-date)) | `DTPOSTED`, date de comptabilisation par la banque |
 | 4 | Recalcul du solde initial à partir du relevé ([règle 10](#10-solde-du-compte)) | Oui, proposé et non imposé, au lot 2 |
 | 5 | Annuler un import entier ([règle 11](#11-enregistrement)) | Non, pas pour le moment |
-| 6 | Écart de date du rapprochement ([règle 8](#8-rapprochement-avec-les-opérations-existantes-lot-2)) | 5 jours |
+| 6 | Écart de date du rapprochement ([règle 8](#8-rapprochement-avec-les-opérations-existantes)) | 5 jours |
 | 7 | Fichier à plusieurs comptes ([règle 2](#2-rattachement-au-compte)) | Un import par compte ; un fichier à plusieurs comptes est refusé |
+
+Décidé par Romain le 2026-12-11, après le test sur ses vrais relevés : une opération de récurrence est rapprochée à 20 % de montant près, et prend le montant de la banque ([règle 8](#8-rapprochement-avec-les-opérations-existantes)).
 
 Vérifié le 2026-12-10 : les `FITID` de sa banque sont stables d'un export à l'autre (voir [Ce que contient un relevé OFX](#ce-que-contient-un-relevé-ofx)).

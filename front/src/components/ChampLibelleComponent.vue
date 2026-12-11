@@ -18,14 +18,19 @@ let numeroRecherche = 0;
 
 const idListe = `${props.id}-suggestions`;
 
-// Même règle que le back : sans tenir compte des majuscules ni des espaces en trop
+// Même règle que le back : sans tenir compte des majuscules, des accents ni des espaces en trop
 function normaliser(nom: string): string {
-    return nom.trim().replace(/\s+/g, " ").toLowerCase();
+    return nom
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
 }
 
 // Libellé tapé qui correspond exactement à une suggestion, sans l'avoir choisi dans la liste
-function reconnaitre() {
-    const nom = normaliser(texte.value);
+function reconnaitre(saisi: string) {
+    const nom = normaliser(saisi);
     libelle.value =
         nom === ""
             ? null
@@ -33,10 +38,13 @@ function reconnaitre() {
               null);
 }
 
-function surSaisie() {
-    reconnaitre();
+// Le texte est lu dans l'événement : texte.value ne suit qu'au rendu suivant du parent,
+// et serait encore l'ancien pour un libellé collé ou rempli par le navigateur
+function surSaisie(event: Event) {
+    const saisi = (event.target as HTMLInputElement).value;
+    reconnaitre(saisi);
     clearTimeout(minuterieRecherche);
-    const recherche = texte.value.trim();
+    const recherche = saisi.trim();
     if (recherche === "") {
         suggestions.value = [];
         fermerSuggestions();
@@ -53,7 +61,7 @@ async function rechercher(recherche: string) {
         suggestions.value = resultats;
         suggestionActive.value = resultats.length > 0 ? 0 : -1;
         suggestionsOuvertes.value = resultats.length > 0;
-        if (libelle.value === null) reconnaitre();
+        if (libelle.value === null) reconnaitre(texte.value);
     } catch (e) {
         // Sans suggestions, la saisie reste possible (le libellé sera créé)
         console.error(e);

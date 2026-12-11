@@ -2,6 +2,8 @@ package com.mescomptes.backend.repository;
 
 import com.mescomptes.backend.model.entities.Libelle;
 import com.mescomptes.backend.model.entities.Operation;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import org.springframework.data.jpa.domain.Specification;
@@ -35,8 +37,12 @@ public final class OperationSpecifications {
         return (root, query, cb) -> cb.equal(root.get("libelle").get("id"), libelleId);
     }
 
+    // Lettres accentuées et leur forme sans accent, pour comparer un texte libre au motif normalisé
+    private static final String ACCENTUEES = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿ";
+    private static final String SANS_ACCENT = "aaaaaaceeeeiiiinooooouuuuyy";
+
     /**
-     * Texte contenu dans la note, le nom du libellé ou le libellé bancaire, sans tenir compte de la casse.
+     * Texte contenu dans la note, le nom du libellé ou le libellé bancaire, sans tenir compte de la casse ni des accents.
      *
      * @param motif texte normalisé, avec % et _ échappés par \
      */
@@ -45,9 +51,13 @@ public final class OperationSpecifications {
             Join<Operation, Libelle> libelle = root.join("libelle", JoinType.LEFT);
             String like = "%" + motif + "%";
             return cb.or(
-                    cb.like(cb.lower(root.get("note")), like, '\\'),
+                    cb.like(sansAccents(cb, root.get("note")), like, '\\'),
                     cb.like(libelle.get("nomNormalise"), like, '\\'),
-                    cb.like(cb.lower(root.get("libelleBancaire")), like, '\\'));
+                    cb.like(sansAccents(cb, root.get("libelleBancaire")), like, '\\'));
         };
+    }
+
+    private static Expression<String> sansAccents(CriteriaBuilder cb, Expression<String> texte) {
+        return cb.function("translate", String.class, cb.lower(texte), cb.literal(ACCENTUEES), cb.literal(SANS_ACCENT));
     }
 }

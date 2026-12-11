@@ -11,16 +11,27 @@ export interface LigneEcran extends LigneAnalysee {
     // Texte du champ « Libellé » et libellé existant qu'il désigne (null : aucun, ou nouveau libellé)
     libelleTexte: string;
     libelle: Libelle | null;
+    // Ligne rapprochée : vrai tant que l'utilisateur garde le rapprochement, faux s'il préfère créer l'opération
+    rapprocher: boolean;
 }
 
-// Même règle que le back pour les noms : sans tenir compte des majuscules ni des espaces en trop
-export function normaliserNom(nom: string): string {
-    return nom.trim().replace(/\s+/g, " ").toLowerCase();
-}
-
-// Seules les lignes nouvelles peuvent être importées
+// Lignes nouvelles ou rapprochées : les seules qu'on peut cocher
 export function importable(ligne: LigneAnalysee): boolean {
-    return ligne.etat === "NOUVELLE";
+    return ligne.etat === "NOUVELLE" || ligne.etat === "RAPPROCHEE";
+}
+
+// Ligne qui complétera une opération existante au lieu d'en créer une
+export function aRapprocher(ligne: LigneEcran): boolean {
+    return (
+        ligne.etat === "RAPPROCHEE" &&
+        ligne.rapprochement !== null &&
+        ligne.rapprocher
+    );
+}
+
+// Ligne qui créera une opération : elle a besoin d'une catégorie
+export function aClasser(ligne: LigneEcran): boolean {
+    return importable(ligne) && !aRapprocher(ligne);
 }
 
 /**
@@ -46,23 +57,32 @@ export function lignesEcran(
             categorieId: avant?.categorieId ?? ligne.categorieId,
             libelleTexte: avant?.libelleTexte ?? "",
             libelle: avant?.libelle ?? null,
+            rapprocher: avant?.rapprocher ?? true,
         };
     });
 }
 
 export interface TotauxImport {
+    // Opérations à créer, et leurs totaux
     nombre: number;
     depenses: number;
     revenus: number;
+    // Opérations existantes à compléter
+    rapprochees: number;
 }
 
-// Lignes cochées et importables : leur nombre et leurs totaux, arrondis au centime
+// Lignes cochées : opérations à créer (nombre et totaux, arrondis au centime) et à rapprocher
 export function totaux(lignes: LigneEcran[]): TotauxImport {
     let nombre = 0;
     let depenses = 0;
     let revenus = 0;
+    let rapprochees = 0;
     for (const ligne of lignes) {
         if (!ligne.cochee || !importable(ligne) || ligne.montant === null) {
+            continue;
+        }
+        if (aRapprocher(ligne)) {
+            rapprochees++;
             continue;
         }
         nombre++;
@@ -70,16 +90,21 @@ export function totaux(lignes: LigneEcran[]): TotauxImport {
         else depenses += ligne.montant;
     }
     const arrondi = (n: number) => Math.round(n * 100) / 100;
-    return { nombre, depenses: arrondi(depenses), revenus: arrondi(revenus) };
+    return {
+        nombre,
+        depenses: arrondi(depenses),
+        revenus: arrondi(revenus),
+        rapprochees,
+    };
 }
 
-// « À compléter » : ligne importable encore classée dans une catégorie « Autres … », sans libellé
+// « À compléter » : ligne à créer encore classée dans une catégorie « Autres … », sans libellé
 export function aCompleter(
     ligne: LigneEcran,
     categoriesParDefaut: Set<number>
 ): boolean {
     return (
-        importable(ligne) &&
+        aClasser(ligne) &&
         ligne.libelleTexte.trim() === "" &&
         (ligne.categorieId === null ||
             categoriesParDefaut.has(ligne.categorieId))
@@ -111,7 +136,8 @@ export interface ResultatLot {
     ignorees: number;
 }
 
-// Action groupée : une catégorie pour les lignes cochées données, si elle a leur sens
+// Action groupée : une catégorie pour les lignes cochées données, si elle a leur sens.
+// Les lignes rapprochées n'en ont pas besoin : l'opération existante garde la sienne
 export function appliquerCategorie(
     lignes: LigneEcran[],
     categorie: Categorie
@@ -119,7 +145,7 @@ export function appliquerCategorie(
     let modifiees = 0;
     let ignorees = 0;
     for (const ligne of lignes) {
-        if (!ligne.cochee || !importable(ligne)) continue;
+        if (!ligne.cochee || !aClasser(ligne)) continue;
         if (ligne.type !== categorie.type) {
             ignorees++;
             continue;
@@ -142,7 +168,7 @@ export function appliquerLibelle(
     const categorie =
         libelle !== null ? categories.get(libelle.categorieId) : undefined;
     for (const ligne of lignes) {
-        if (!ligne.cochee || !importable(ligne)) continue;
+        if (!ligne.cochee || !aClasser(ligne)) continue;
         if (categorie && categorie.type !== ligne.type) {
             ignorees++;
             continue;
@@ -153,34 +179,16 @@ export function appliquerLibelle(
     return { modifiees, ignorees };
 }
 
-// Libellés tapés qui n'existent pas encore : un par nom, avec la catégorie de sa première ligne
-export function libellesACreer(
-    lignes: LigneEcran[]
-): { nom: string; categorieId: number }[] {
-    const aCreer = new Map<string, { nom: string; categorieId: number }>();
-    for (const ligne of lignesAImporter(lignes)) {
-        const nom = ligne.libelleTexte.trim().replace(/\s+/g, " ");
-        if (nom === "" || ligne.libelle !== null) continue;
-        const cle = normaliserNom(nom);
-        if (!aCreer.has(cle) && ligne.categorieId !== null) {
-            aCreer.set(cle, { nom, categorieId: ligne.categorieId });
-        }
-    }
-    return [...aCreer.values()];
-}
-
 export function lignesAImporter(lignes: LigneEcran[]): LigneEcran[] {
     return lignes.filter((l) => l.cochee && importable(l));
 }
 
 /**
- * Lignes à envoyer au back. libellesCrees donne l'id des libellés créés juste avant,
- * par nom normalisé. Une ligne sans catégorie est refusée ici, avant tout appel.
+ * Lignes à envoyer au back. Une ligne rapprochée envoie l'opération qu'elle complète.
+ * Un libellé tapé qui n'existe pas encore part en nouveauLibelle : le back le crée avec l'import,
+ * tout ou rien. Une ligne à créer sans catégorie est refusée ici, avant tout appel.
  */
-export function versSaisie(
-    lignes: LigneEcran[],
-    libellesCrees: Map<string, number> = new Map()
-): LigneImportSaisie[] {
+export function versSaisie(lignes: LigneEcran[]): LigneImportSaisie[] {
     return lignesAImporter(lignes).map((ligne) => {
         if (
             ligne.identifiantBancaire === null ||
@@ -192,20 +200,32 @@ export function versSaisie(
                 `La ligne ${ligne.rang} ne peut pas être importée.`
             );
         }
-        if (ligne.categorieId === null) {
-            throw new Error(`La ligne ${ligne.rang} n'a pas de catégorie.`);
-        }
-        const nom = normaliserNom(ligne.libelleTexte);
-        return {
+        const ligneBancaire = {
             identifiantBancaire: ligne.identifiantBancaire,
             date: ligne.date,
             type: ligne.type as TypeOperation,
             montant: ligne.montant,
             libelleBancaire: ligne.libelleBancaire,
+        };
+        if (aRapprocher(ligne)) {
+            return {
+                ...ligneBancaire,
+                categorieId: null,
+                libelleId: null,
+                nouveauLibelle: null,
+                operationRapprocheeId: ligne.rapprochement?.operationId ?? null,
+            };
+        }
+        if (ligne.categorieId === null) {
+            throw new Error(`La ligne ${ligne.rang} n'a pas de catégorie.`);
+        }
+        const nom = ligne.libelleTexte.trim().replace(/\s+/g, " ");
+        return {
+            ...ligneBancaire,
             categorieId: ligne.categorieId,
-            libelleId:
-                ligne.libelle?.id ??
-                (nom === "" ? null : (libellesCrees.get(nom) ?? null)),
+            libelleId: ligne.libelle?.id ?? null,
+            nouveauLibelle: ligne.libelle === null && nom !== "" ? nom : null,
+            operationRapprocheeId: null,
         };
     });
 }

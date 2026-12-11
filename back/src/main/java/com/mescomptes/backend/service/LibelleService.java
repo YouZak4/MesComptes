@@ -85,11 +85,26 @@ public class LibelleService {
     @Transactional
     public DtoLibelle creer(UUID utilisateurId, DtoLibelleSaisie dto) {
         verifierNomLibre(utilisateurId, dto.getNom(), null);
-        Libelle libelle = new Libelle();
-        libelle.setUtilisateur(utilisateurRepository.getReferenceById(utilisateurId));
-        appliquer(utilisateurId, libelle, dto);
-        libelle.setArchive(false);
-        return versDto(enregistrer(libelle), false);
+        return versDto(creerPersonnel(utilisateurId, dto), false);
+    }
+
+    /**
+     * Libellé visible portant ce nom (casse et espaces en trop ignorés), ou à défaut libellé personnel créé
+     * avec cette catégorie par défaut. Sert à l'import : un libellé tapé que l'écran n'a pas reconnu n'est pas créé deux fois.
+     *
+     * @param utilisateurId id de l'utilisateur connecté
+     * @param nom           nom tapé
+     * @param categorieId   catégorie par défaut si le libellé est créé
+     * @return le libellé existant ou créé
+     */
+    @Transactional
+    public Libelle trouverOuCreer(UUID utilisateurId, String nom, Long categorieId) {
+        List<Libelle> existants = libelleRepository.findVisiblesParNom(Noms.normaliser(nom), utilisateurId);
+        if (!existants.isEmpty()) return existants.getFirst();
+        DtoLibelleSaisie dto = new DtoLibelleSaisie();
+        dto.setNom(nom);
+        dto.setCategorieId(categorieId);
+        return creerPersonnel(utilisateurId, dto);
     }
 
     /**
@@ -148,6 +163,14 @@ public class LibelleService {
         boolean pris = libelleRepository.findVisiblesParNom(Noms.normaliser(nom), utilisateurId).stream()
                 .anyMatch(existant -> !existant.getId().equals(idModifie));
         if (pris) throw new AlreadyExist(nomDejaPris(nom));
+    }
+
+    private Libelle creerPersonnel(UUID utilisateurId, DtoLibelleSaisie dto) {
+        Libelle libelle = new Libelle();
+        libelle.setUtilisateur(utilisateurRepository.getReferenceById(utilisateurId));
+        appliquer(utilisateurId, libelle, dto);
+        libelle.setArchive(false);
+        return enregistrer(libelle);
     }
 
     private Libelle enregistrer(Libelle libelle) {

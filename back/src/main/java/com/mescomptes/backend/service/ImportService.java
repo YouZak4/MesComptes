@@ -2,16 +2,20 @@ package com.mescomptes.backend.service;
 
 import com.mescomptes.backend.exception.AlreadyExist;
 import com.mescomptes.backend.exception.BusinessRuleException;
+import com.mescomptes.backend.exception.ResourceNotFoundException;
 import com.mescomptes.backend.importation.LecteurOfx;
 import com.mescomptes.backend.importation.LigneOfx;
 import com.mescomptes.backend.importation.ReleveOfx;
+import com.mescomptes.backend.model.Noms;
 import com.mescomptes.backend.model.dto.DtoAnalyseImport;
 import com.mescomptes.backend.model.dto.DtoImportSaisie;
 import com.mescomptes.backend.model.dto.DtoLigneAnalysee;
 import com.mescomptes.backend.model.dto.DtoLigneImportSaisie;
+import com.mescomptes.backend.model.dto.DtoRapprochement;
 import com.mescomptes.backend.model.dto.DtoResultatImport;
 import com.mescomptes.backend.model.entities.Categorie;
 import com.mescomptes.backend.model.entities.Compte;
+import com.mescomptes.backend.model.entities.Libelle;
 import com.mescomptes.backend.model.entities.Operation;
 import com.mescomptes.backend.model.enums.EtatLigneImport;
 import com.mescomptes.backend.model.enums.TypeOperation;
@@ -68,6 +72,7 @@ public class ImportService {
     private final CompteService compteService;
     private final PeriodeService periodeService;
     private final SaisieOperationResolver resolver;
+    private final LibelleService libelleService;
     private final CompteRepository compteRepository;
     private final CategorieRepository categorieRepository;
     private final OperationRepository operationRepository;
@@ -113,16 +118,18 @@ public class ImportService {
         for (int i = 0; i < lignes.size(); i++) {
             resultat.add(analyserLigne(lignes.get(i), identifiants.get(i), compte, autresComptes, dejaImportes, vus, parDefaut));
         }
+        if (compte != null) proposerRapprochements(compte, resultat);
         return new DtoAnalyseImport(compte == null ? null : compte.getId(), compte != null && compteId == null,
                 numero, releve.dateDebut(), releve.dateFin(), resultat);
     }
 
     /**
-     * Crée les opérations des lignes retenues, toutes ou aucune. Les lignes déjà présentes sur le compte sont écartées.
+     * Crée les opérations des lignes retenues et complète celles qu'elles rapprochent, toutes ou aucune.
+     * Les lignes déjà présentes sur le compte sont écartées.
      *
      * @param utilisateurId id de l'utilisateur connecté
      * @param dto           compte, numéro bancaire à mémoriser (facultatif) et lignes retenues
-     * @return le nombre d'opérations créées et de lignes écartées
+     * @return le nombre d'opérations créées, de lignes écartées et d'opérations rapprochées
      */
     @Transactional
     public DtoResultatImport importer(UUID utilisateurId, DtoImportSaisie dto) {
@@ -132,6 +139,10 @@ public class ImportService {
         Set<String> dejaImportes = new HashSet<>(operationRepository.identifiantsBancairesExistants(compte.getId(),
                 dto.getLignes().stream().map(l -> l.getIdentifiantBancaire().trim()).toList()));
         List<Operation> operations = new ArrayList<>();
+        // Opérations classées sous un libellé tapé qui n'existe peut-être pas encore, avec ce nom
+        List<Map.Entry<Operation, String>> aNommer = new ArrayList<>();
+        List<Operation> rapprochees = new ArrayList<>();
+        Set<Long> dejaRapprochees = new HashSet<>();
         int dejaPresentes = 0;
         for (DtoLigneImportSaisie ligne : dto.getLignes()) {
             String identifiant = ligne.getIdentifiantBancaire().trim();
@@ -139,22 +150,34 @@ public class ImportService {
                 dejaPresentes++;
                 continue;
             }
-            operations.add(creerOperation(utilisateurId, compte, identifiant, ligne));
+            if (ligne.getOperationRapprocheeId() != null) {
+                rapprochees.add(rapprocher(utilisateurId, compte, identifiant, ligne, dejaRapprochees));
+                continue;
+            }
+            Operation operation = creerOperation(utilisateurId, compte, identifiant, ligne);
+            if (estRenseigne(ligne.getNouveauLibelle())) aNommer.add(Map.entry(operation, ligne.getNouveauLibelle()));
+            operations.add(operation);
         }
-        if (operations.isEmpty()) return new DtoResultatImport(0, dejaPresentes, null, null);
+        if (operations.isEmpty() && rapprochees.isEmpty()) return new DtoResultatImport(0, dejaPresentes, 0, null, null);
+        // Toutes les lignes sont valides : les nouveaux libellés sont créés maintenant, dans la même transaction
+        attribuerNouveauxLibelles(utilisateurId, aNommer);
 
-        LocalDate dateMin = operations.stream().map(Operation::getDate).min(Comparator.naturalOrder()).orElseThrow();
-        LocalDate dateMax = operations.stream().map(Operation::getDate).max(Comparator.naturalOrder()).orElseThrow();
+        List<LocalDate> dates = new ArrayList<>();
+        operations.forEach(o -> dates.add(o.getDate()));
+        rapprochees.forEach(o -> dates.add(o.getDate()));
+        LocalDate dateMin = dates.stream().min(Comparator.naturalOrder()).orElseThrow();
+        LocalDate dateMax = dates.stream().max(Comparator.naturalOrder()).orElseThrow();
         // Les périodes se suivent sans trou : couvrir les deux extrêmes couvre toutes les dates
         periodeService.couvrir(utilisateurId, dateMin);
         periodeService.couvrir(utilisateurId, dateMax);
         try {
-            operationRepository.saveAllAndFlush(operations);
+            operationRepository.saveAll(operations);
+            operationRepository.flush();
         } catch (DataIntegrityViolationException e) {
             // Unicité (compte, identifiant bancaire) : un autre import du même relevé vient de passer
             throw new AlreadyExist("Des opérations de ce relevé viennent d'être importées. Relancez l'analyse du fichier.");
         }
-        return new DtoResultatImport(operations.size(), dejaPresentes, dateMin, dateMax);
+        return new DtoResultatImport(operations.size(), dejaPresentes, rapprochees.size(), dateMin, dateMax);
     }
 
     // ----- Analyse -----
@@ -193,6 +216,30 @@ public class ImportService {
         dto.setEtat(doublon ? EtatLigneImport.DEJA_IMPORTEE : EtatLigneImport.NOUVELLE);
         dto.setCochee(!doublon && !dto.isVirement());
         return dto;
+    }
+
+    // Les lignes nouvelles qui correspondent à une opération déjà sur le compte deviennent « Rapprochée », cochées
+    private void proposerRapprochements(Compte compte, List<DtoLigneAnalysee> lignes) {
+        List<RapprochementImport.Ligne> nouvelles = new ArrayList<>();
+        for (int i = 0; i < lignes.size(); i++) {
+            DtoLigneAnalysee ligne = lignes.get(i);
+            if (ligne.getEtat() == EtatLigneImport.NOUVELLE) {
+                nouvelles.add(new RapprochementImport.Ligne(i, ligne.getDate(), ligne.getType(), ligne.getMontant()));
+            }
+        }
+        if (nouvelles.isEmpty()) return;
+        LocalDate debut = nouvelles.stream().map(RapprochementImport.Ligne::date).min(Comparator.naturalOrder()).orElseThrow();
+        LocalDate fin = nouvelles.stream().map(RapprochementImport.Ligne::date).max(Comparator.naturalOrder()).orElseThrow();
+        List<Operation> candidates = operationRepository.candidatesAuRapprochement(compte.getId(),
+                debut.minusDays(RapprochementImport.ECART_JOURS), fin.plusDays(RapprochementImport.ECART_JOURS));
+        RapprochementImport.associer(nouvelles, candidates).forEach((index, operation) -> {
+            DtoLigneAnalysee ligne = lignes.get(index);
+            ligne.setEtat(EtatLigneImport.RAPPROCHEE);
+            ligne.setCochee(true);
+            ligne.setRapprochement(new DtoRapprochement(operation.getId(), operation.getDate(), operation.getMontant(),
+                    operation.getLibelle() != null ? operation.getLibelle().getNom() : operation.getCategorie().getNom(),
+                    operation.getRecurrence() != null));
+        });
     }
 
     /**
@@ -263,10 +310,10 @@ public class ImportService {
 
     // Applique les règles de la saisie (catégorie, libellé, montant) ; une erreur nomme la ligne concernée
     private Operation creerOperation(UUID utilisateurId, Compte compte, String identifiant, DtoLigneImportSaisie ligne) {
-        // Le libellé bancaire n'est pas repris : les messages d'erreur peuvent finir dans les journaux du serveur
-        String nomLigne = "Ligne du " + JOUR.format(ligne.getDate()) + " de " + MONTANT.format(ligne.getMontant()) + " € : ";
+        String nomLigne = nomLigne(ligne);
         SaisieOperationResolver.Resolue saisie;
         try {
+            verifierNouveauLibelle(ligne);
             saisie = resolver.resoudre(utilisateurId,
                     new SaisieOperationResolver.Saisie(compte.getId(), ligne.getCategorieId(), ligne.getLibelleId(), ligne.getMontant()), null);
         } catch (BusinessRuleException e) {
@@ -287,6 +334,61 @@ public class ImportService {
         operation.setIdentifiantBancaire(identifiant);
         operation.setLibelleBancaire(nettoyer(ligne.getLibelleBancaire()));
         return operation;
+    }
+
+    /**
+     * Complète une opération existante avec la ligne du relevé : identifiant et libellé bancaires, et montant de la banque
+     * pour une opération de récurrence. Sa date, son libellé et sa catégorie ne changent pas. La correspondance est
+     * revérifiée : l'opération a pu changer depuis l'analyse.
+     */
+    private Operation rapprocher(UUID utilisateurId, Compte compte, String identifiant, DtoLigneImportSaisie ligne,
+                                 Set<Long> dejaRapprochees) {
+        Operation operation = operationRepository.findByIdAndUtilisateurId(ligne.getOperationRapprocheeId(), utilisateurId)
+                .filter(o -> o.getCompte().getId().equals(compte.getId()))
+                .orElseThrow(() -> new ResourceNotFoundException("Cette opération n'existe pas."));
+        BigDecimal montant = ligne.getMontant().setScale(2, RoundingMode.HALF_UP);
+        if (!dejaRapprochees.add(operation.getId())
+                || !RapprochementImport.correspond(ligne.getDate(), ligne.getType(), montant, operation)) {
+            throw new BusinessRuleException(nomLigne(ligne)
+                    + "l'opération proposée au rapprochement ne lui correspond plus. Relancez l'analyse du fichier.");
+        }
+        operation.setIdentifiantBancaire(identifiant);
+        operation.setLibelleBancaire(nettoyer(ligne.getLibelleBancaire()));
+        operation.setMontant(montant);
+        return operation;
+    }
+
+    // Le libellé bancaire n'est pas repris : les messages d'erreur peuvent finir dans les journaux du serveur
+    private static String nomLigne(DtoLigneImportSaisie ligne) {
+        return "Ligne du " + JOUR.format(ligne.getDate()) + " de " + MONTANT.format(ligne.getMontant()) + " € : ";
+    }
+
+    // Un nouveau libellé prend la catégorie de sa ligne : elle est obligatoire, et exclut un libellé existant
+    private static void verifierNouveauLibelle(DtoLigneImportSaisie ligne) {
+        if (!estRenseigne(ligne.getNouveauLibelle())) return;
+        if (ligne.getLibelleId() != null) {
+            throw new BusinessRuleException("Choisissez un libellé existant ou un nouveau libellé, pas les deux.");
+        }
+        if (ligne.getCategorieId() == null) throw new BusinessRuleException("La catégorie d'un nouveau libellé est obligatoire.");
+    }
+
+    /**
+     * Libellés tapés : un nom déjà pris (que l'écran n'a pas reconnu) désigne le libellé existant, sinon il est créé
+     * une seule fois, avec la catégorie de la première ligne qui le porte.
+     */
+    private void attribuerNouveauxLibelles(UUID utilisateurId, List<Map.Entry<Operation, String>> aNommer) {
+        Map<String, Libelle> parNom = new HashMap<>();
+        for (Map.Entry<Operation, String> entree : aNommer) {
+            Operation operation = entree.getKey();
+            Libelle libelle = parNom.computeIfAbsent(Noms.normaliser(entree.getValue()),
+                    cle -> libelleService.trouverOuCreer(utilisateurId, entree.getValue(), operation.getCategorie().getId()));
+            if (libelle.isArchive()) throw new BusinessRuleException("Le libellé « " + libelle.getNom() + " » est archivé.");
+            operation.setLibelle(libelle);
+        }
+    }
+
+    private static boolean estRenseigne(String texte) {
+        return texte != null && !texte.isBlank();
     }
 
     private static String minusculeInitiale(String message) {

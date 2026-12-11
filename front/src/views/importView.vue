@@ -12,14 +12,13 @@ import { useSaisieStore } from "@/stores/saisie";
 import type { Categorie, Libelle, TypeOperation } from "@/types/comptes.ts";
 import type { AnalyseImport, ResultatImport } from "@/types/imports.ts";
 import {
+    aClasser,
     aCompleter,
     appliquerCategorie,
     appliquerLibelle,
     choisirLibelle,
     importable,
-    libellesACreer,
     lignesEcran,
-    normaliserNom,
     totaux,
     versSaisie,
     type LigneEcran,
@@ -93,6 +92,8 @@ async function analyser(compte?: number) {
         const reponse = await importService.analyser(fichier.value, compte);
         analyse.value = reponse;
         lignes.value = lignesEcran(reponse, lignes.value);
+        // Le filtre « À compléter » peut disparaître (plus rien à importer) : retour à toutes les lignes
+        filtre.value = "tout";
         compteId.value = reponse.compteId;
         const numeroActuel = compteChoisi.value?.numeroBancaire ?? null;
         // Proposé coché si le compte n'a pas encore de numéro ; décoché s'il en a un autre
@@ -149,13 +150,24 @@ const proposerMemorisation = computed(
         compteDuNumero.value === null
 );
 
+// nouvelles : lignes qu'on peut cocher, rapprochées comprises
 const decompte = computed(() => ({
     nouvelles: lignes.value.filter(importable).length,
+    rapprochees: lignes.value.filter((l) => l.etat === "RAPPROCHEE").length,
     deja: lignes.value.filter((l) => l.etat === "DEJA_IMPORTEE").length,
     erreurs: lignes.value.filter((l) => l.etat === "ERREUR").length,
 }));
 
 const total = computed(() => totaux(lignes.value));
+
+// « Importer 30 opérations et en rapprocher 4 »
+const libelleBouton = computed(() => {
+    const { nombre, rapprochees } = total.value;
+    if (nombre === 0 && rapprochees === 0) return "Aucune opération à importer";
+    if (rapprochees === 0) return `Importer ${pluriel(nombre, "opération")}`;
+    if (nombre === 0) return `Rapprocher ${pluriel(rapprochees, "opération")}`;
+    return `Importer ${pluriel(nombre, "opération")} et en rapprocher ${rapprochees}`;
+});
 
 // ── Filtre et actions groupées ──
 
@@ -212,17 +224,22 @@ function categoriesDe(ligne: LigneEcran): Categorie[] {
         : proposees;
 }
 
-// Lignes visibles, cochées et importables : celles que touchent les actions groupées
+// Lignes visibles, cochées et à créer : celles que touchent les actions groupées
+// (une ligne rapprochée garde le classement de l'opération existante)
 const lignesVisiblesCochees = computed(() =>
-    lignesAffichees.value.filter((l) => l.cochee && importable(l))
+    lignesAffichees.value.filter((l) => l.cochee && aClasser(l))
+);
+
+const lignesAfficheesImportables = computed(() =>
+    lignesAffichees.value.filter(importable)
 );
 
 const toutesCochees = computed(() =>
-    lignesAffichees.value.filter(importable).every((l) => l.cochee)
+    lignesAfficheesImportables.value.every((l) => l.cochee)
 );
 
 function cocherTout(cochee: boolean) {
-    for (const l of lignesAffichees.value) if (importable(l)) l.cochee = cochee;
+    for (const l of lignesAfficheesImportables.value) l.cochee = cochee;
 }
 
 const categorieLot = ref<number | "">("");
@@ -269,7 +286,10 @@ function surLibelle(ligne: LigneEcran, texte: string, libelle: Libelle | null) {
 // ── Import ──
 
 const peutImporter = computed(
-    () => compteId.value !== null && total.value.nombre > 0 && !enCours.value
+    () =>
+        compteId.value !== null &&
+        total.value.nombre + total.value.rapprochees > 0 &&
+        !enCours.value
 );
 
 async function importer() {
@@ -279,28 +299,21 @@ async function importer() {
     enCours.value = true;
     erreur.value = null;
     try {
-        // Les libellés tapés qui n'existent pas encore sont créés d'abord, avec la catégorie de leur ligne
-        const crees = new Map<string, number>();
-        for (const aCreer of libellesACreer(lignes.value)) {
-            const libelle = await comptesService.creerLibelle(
-                aCreer.nom,
-                aCreer.categorieId
-            );
-            crees.set(normaliserNom(aCreer.nom), libelle.id);
-        }
-        const nombreRetenues = total.value.nombre;
+        const nombreRetenues = total.value.nombre + total.value.rapprochees;
         resultat.value = await importService.importer({
             compteId: compteId.value,
             numeroBancaire:
                 proposerMemorisation.value && memoriserNumero.value
                     ? (analyse.value.numeroBancaire ?? undefined)
                     : undefined,
-            lignes: versSaisie(lignes.value, crees),
+            lignes: versSaisie(lignes.value),
         });
         nonImportees.value = decompte.value.nouvelles - nombreRetenues;
         periodeResultat.value = await periodeDe(resultat.value.dateMin);
         // Les autres écrans rechargent leurs données (périodes et libellés ont pu être créés)
         saisie.signalerEnregistrement();
+        // Celui-ci aussi, pour le relevé suivant : numéro bancaire mémorisé, nouveaux libellés
+        chargerReferentiels().catch(() => undefined);
     } catch (e: any) {
         // Erreur d'API : message du back ; sinon ligne incomplète refusée avant l'envoi
         erreur.value =
@@ -402,6 +415,13 @@ function pluriel(n: number, mot: string): string {
                 >
             </h2>
             <ul class="nue bilan">
+                <li v-if="resultat.rapprochees > 0">
+                    {{ pluriel(resultat.rapprochees, "opération") }} déjà
+                    saisie{{ resultat.rapprochees > 1 ? "s" : "" }}, complétée{{
+                        resultat.rapprochees > 1 ? "s" : ""
+                    }}
+                    par le relevé
+                </li>
                 <li v-if="resultat.dejaPresentes > 0">
                     {{ pluriel(resultat.dejaPresentes, "ligne") }} déjà
                     présente{{ resultat.dejaPresentes > 1 ? "s" : "" }} sur le
@@ -426,7 +446,7 @@ function pluriel(n: number, mot: string): string {
             </ul>
             <div class="actions">
                 <RouterLink
-                    v-if="resultat.creees > 0"
+                    v-if="resultat.creees + resultat.rapprochees > 0"
                     class="btn btn-secondaire"
                     :to="{
                         name: 'operations',
@@ -481,6 +501,11 @@ function pluriel(n: number, mot: string): string {
                         {{ pluriel(lignes.length, "ligne") }} :
                         {{ decompte.nouvelles }}
                         nouvelle{{ decompte.nouvelles > 1 ? "s" : "" }}
+                        <template v-if="decompte.rapprochees > 0">
+                            dont {{ decompte.rapprochees }} déjà saisie{{
+                                decompte.rapprochees > 1 ? "s" : ""
+                            }}
+                        </template>
                         <template v-if="decompte.deja > 0">
                             · {{ decompte.deja }} déjà importée{{
                                 decompte.deja > 1 ? "s" : ""
@@ -512,8 +537,8 @@ function pluriel(n: number, mot: string): string {
                 </label>
             </section>
 
-            <!-- Filtre, cases et actions groupées -->
-            <section class="carte outils">
+            <!-- Filtre, cases et actions groupées : seulement s'il reste des lignes à importer -->
+            <section v-if="decompte.nouvelles > 0" class="carte outils">
                 <div class="filtres" role="group" aria-label="Lignes affichées">
                     <button
                         type="button"
@@ -540,6 +565,7 @@ function pluriel(n: number, mot: string): string {
                         Tout ({{ lignes.length }})
                     </button>
                     <button
+                        v-if="lignesAfficheesImportables.length > 0"
                         type="button"
                         class="btn btn-discret"
                         @click="cocherTout(!toutesCochees)"
@@ -549,7 +575,10 @@ function pluriel(n: number, mot: string): string {
                     </button>
                 </div>
 
-                <p class="aide">
+                <p v-if="lignesVisiblesCochees.length === 0" class="aide">
+                    Cochez des lignes pour les classer d'un coup.
+                </p>
+                <p v-else class="aide">
                     Classer d'un coup les
                     {{ pluriel(lignesVisiblesCochees.length, "ligne") }}
                     cochée{{
@@ -616,7 +645,11 @@ function pluriel(n: number, mot: string): string {
             </section>
 
             <section class="carte" :class="{ rechargement: enCours }">
-                <p v-if="lignesAffichees.length === 0" class="vide">
+                <p v-if="decompte.nouvelles === 0" class="encart">
+                    Toutes les lignes de ce relevé sont déjà sur le compte : il
+                    n'y a rien à importer.
+                </p>
+                <p v-else-if="lignesAffichees.length === 0" class="vide">
                     Toutes les lignes sont classées.
                 </p>
                 <ul class="nue">
@@ -626,6 +659,7 @@ function pluriel(n: number, mot: string): string {
                         :ligne="ligne"
                         :categories="categoriesDe(ligne)"
                         @cocher="ligne.cochee = $event"
+                        @rapprocher="ligne.rapprocher = $event"
                         @categorie="ligne.categorieId = $event"
                         @libelle="
                             (texte, libelle) =>
@@ -652,13 +686,7 @@ function pluriel(n: number, mot: string): string {
                     :disabled="!peutImporter"
                     @click="importer"
                 >
-                    {{
-                        enCours
-                            ? "Import en cours..."
-                            : total.nombre > 0
-                              ? `Importer ${pluriel(total.nombre, "opération")}`
-                              : "Aucune opération à importer"
-                    }}
+                    {{ enCours ? "Import en cours..." : libelleBouton }}
                 </button>
             </div>
             <p v-if="toutesCategories.length === 0" class="aide">

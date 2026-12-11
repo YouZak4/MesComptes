@@ -48,6 +48,8 @@ function ligne(valeurs: Partial<LigneEcran> = {}): LigneEcran {
         categorieId: 10,
         libelleTexte: "",
         libelle: null,
+        rapprochement: null,
+        rapprocher: true,
         ...valeurs,
     };
 }
@@ -102,5 +104,47 @@ describe("LigneImportComponent", () => {
         });
         expect(illisible.text()).toContain("Montant absent ou illisible.");
         expect(illisible.find(".montant").exists()).toBe(false);
+    });
+
+    it("montre l'opération rapprochée, son montant corrigé, et laisse refuser", async () => {
+        const wrapper = monter({
+            etat: "RAPPROCHEE",
+            montant: 109.23,
+            rapprochement: {
+                operationId: 90,
+                date: "2026-11-04",
+                montant: 114.02,
+                nom: "CAF",
+                recurrence: true,
+            },
+        });
+
+        expect(wrapper.text()).toContain("Rapprochée");
+        expect(wrapper.text()).toContain("Complète « CAF » du");
+        expect(wrapper.text()).toMatch(/114,02\s€ → 109,23\s€/);
+        // L'opération existante garde son classement : rien à choisir
+        expect(wrapper.find("select").exists()).toBe(false);
+
+        await wrapper.find(".rapprochement button").trigger("click");
+        expect(wrapper.emitted("rapprocher")).toEqual([[false]]);
+    });
+
+    it("propose catégorie et libellé quand le rapprochement est refusé", () => {
+        const wrapper = monter({
+            etat: "RAPPROCHEE",
+            rapprocher: false,
+            rapprochement: {
+                operationId: 90,
+                date: "2026-08-31",
+                montant: 60.33,
+                nom: "Courses",
+                recurrence: false,
+            },
+        });
+
+        expect(wrapper.text()).not.toContain("Rapprochée");
+        expect(wrapper.text()).toContain("Sera créée en plus de « Courses »");
+        expect(wrapper.find("select").exists()).toBe(true);
+        expect(wrapper.find(".rapprochement button").text()).toBe("Rapprocher");
     });
 });

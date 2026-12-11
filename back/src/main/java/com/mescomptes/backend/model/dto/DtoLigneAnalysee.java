@@ -36,4 +36,6 @@ public class DtoLigneAnalysee {
     private boolean cochee;
     // Catégorie proposée : « Autres dépenses » ou « Autres revenus » selon le sens
     private Long categorieId;
+    // Opération existante proposée au rapprochement (état RAPPROCHEE), sinon null
+    private DtoRapprochement rapprochement;
 }

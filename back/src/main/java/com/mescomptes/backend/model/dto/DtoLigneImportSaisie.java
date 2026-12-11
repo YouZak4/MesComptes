@@ -31,4 +31,10 @@ public class DtoLigneImportSaisie {
     // Vide : catégorie par défaut du libellé (l'un des deux est obligatoire, comme pour la saisie)
     private Long categorieId;
     private Long libelleId;
+    // Libellé tapé qui n'existe pas encore : créé avec l'import, et avec la catégorie de la ligne. Exclusif de libelleId
+    @Size(max = 100, message = "Le nom du libellé ne doit pas dépasser 100 caractères.")
+    private String nouveauLibelle;
+    // Opération existante à compléter au lieu d'en créer une (rapprochement proposé par l'analyse) ;
+    // catégorie et libellés de la ligne sont alors ignorés
+    private Long operationRapprocheeId;
 }
