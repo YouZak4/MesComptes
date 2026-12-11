@@ -20,6 +20,7 @@ const courant: Compte = {
     archive: false,
     solde: 100,
     dernierUtilise: true,
+    numeroBancaire: null,
 };
 
 const courses: Categorie = {
@@ -128,6 +129,19 @@ describe("useReferentiels", () => {
             expect(
                 r.details(operation({ libelleId: 5, note: "Pain" }), true)
             ).toBe("Courses · Compte courant · Pain");
+        });
+
+        it("termine par le libellé bancaire d'une opération importée", async () => {
+            const r = await referentielsCharges();
+            expect(
+                r.details(
+                    {
+                        ...operation({ note: "Pain" }),
+                        libelleBancaire: "BOULANGERIE DU MARCHE",
+                    },
+                    false
+                )
+            ).toBe("Pain · BOULANGERIE DU MARCHE");
         });
 
         it("ignore un compte inconnu", async () => {

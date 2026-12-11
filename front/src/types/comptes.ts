@@ -11,6 +11,8 @@ export interface Compte {
     archive: boolean;
     solde: number;
     dernierUtilise: boolean;
+    // Numéro du compte à la banque : reconnaît ses relevés importés
+    numeroBancaire: string | null;
 }
 
 export interface Periode {
@@ -50,6 +52,8 @@ export interface Operation {
     libelleId: number | null;
     note: string | null;
     recurrenceId: number | null;
+    // Texte de la banque, si l'opération vient d'un relevé importé
+    libelleBancaire: string | null;
 }
 
 export interface Occurrence {
@@ -140,11 +144,13 @@ export interface RecurrenceSaisie {
 }
 
 // archive : ignoré à la création ; true archive, false désarchive, absent garde l'état actuel
+// numeroBancaire : absent garde le numéro actuel, vide le retire
 export interface CompteSaisie {
     nom: string;
     soldeInitial: number;
     dateSoldeInitial: string;
     archive?: boolean;
+    numeroBancaire?: string;
 }
 
 // Nom vide : mois de la date de fin

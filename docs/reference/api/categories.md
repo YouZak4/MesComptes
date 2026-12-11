@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-10-14
+derniere_relecture: 2026-12-11
 ---
 
 # Catégories
@@ -47,7 +47,7 @@ La catégorie sert aux totaux du tableau de bord ; son type (`DEPENSE` ou `REVEN
 | `couleur` | texte | Non | Format `#RRGGBB` |
 | `archive` | booléen | Non | Ignoré à la création ; voir la modification |
 
-Le nom doit être unique parmi les catégories fournies et personnelles visibles de l'utilisateur, sans tenir compte des majuscules ni des espaces en trop : « courses  » est refusé à cause de « Courses ».
+Le nom doit être unique parmi les catégories fournies et personnelles visibles de l'utilisateur, sans tenir compte des majuscules, des accents ni des espaces en trop : « courses  » est refusé à cause de « Courses », et « Vehicule » à cause de « Véhicule ».
 
 ```json
 { "nom": "Animaux", "type": "DEPENSE", "icone": "🐾", "couleur": "#8D6E63" }

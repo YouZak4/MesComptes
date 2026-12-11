@@ -2,11 +2,13 @@ import { computed, ref } from "vue";
 import { comptesService } from "@/services/comptesService.ts";
 import type { Categorie, Compte, Libelle, Operation } from "@/types/comptes.ts";
 
-// Opération, occurrence à venir ou récurrence : tout ce qui porte un compte, une catégorie, un libellé et une note
+// Opération, occurrence à venir ou récurrence : tout ce qui porte un compte, une catégorie, un libellé et une note.
+// Seule une opération importée a un libellé bancaire
 type Affichable = Pick<
     Operation,
     "compteId" | "categorieId" | "libelleId" | "note"
->;
+> &
+    Partial<Pick<Operation, "libelleBancaire">>;
 
 // Comptes, catégories et libellés de l'utilisateur, pour afficher des opérations qui ne portent que des ids
 export function useReferentiels() {
@@ -44,7 +46,7 @@ export function useReferentiels() {
         return categories.value.get(categorieId);
     }
 
-    // Catégorie (seulement si le titre est un libellé), compte (si demandé) et note
+    // Catégorie (seulement si le titre est un libellé), compte (si demandé), note et libellé bancaire
     function details(op: Affichable, avecCompte: boolean): string {
         const morceaux: string[] = [];
         if (op.libelleId !== null && libelles.value.has(op.libelleId)) {
@@ -56,6 +58,7 @@ export function useReferentiels() {
             if (compte) morceaux.push(compte);
         }
         if (op.note) morceaux.push(op.note);
+        if (op.libelleBancaire) morceaux.push(op.libelleBancaire);
         return morceaux.join(" · ");
     }
 

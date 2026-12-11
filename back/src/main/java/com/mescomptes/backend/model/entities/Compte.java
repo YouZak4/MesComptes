@@ -9,7 +9,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 @Entity
-@Table(name = "compte")
+@Table(name = "compte",
+        uniqueConstraints = @UniqueConstraint(name = "uk_compte_utilisateur_numero_bancaire", columnNames = {"utilisateur_id", "numero_bancaire"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -37,4 +38,8 @@ public class Compte {
     // Archivé : absent de la saisie, historique toujours consultable
     @Column(nullable = false)
     private boolean archive = false;
+
+    // Numéro du compte à la banque (ACCTID des relevés OFX), sans espaces : reconnaît le compte d'un relevé importé
+    @Column(length = 50)
+    private String numeroBancaire;
 }

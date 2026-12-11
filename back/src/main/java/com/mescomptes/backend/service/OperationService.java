@@ -6,6 +6,7 @@ import com.mescomptes.backend.model.Noms;
 import com.mescomptes.backend.model.dto.DtoOperation;
 import com.mescomptes.backend.model.dto.DtoOperationSaisie;
 import com.mescomptes.backend.model.dto.FiltreOperations;
+import com.mescomptes.backend.model.entities.Compte;
 import com.mescomptes.backend.model.entities.Operation;
 import com.mescomptes.backend.model.entities.Periode;
 import com.mescomptes.backend.repository.OperationRepository;
@@ -42,7 +43,7 @@ public class OperationService {
      * Chaque id de filtre doit désigner un élément de l'utilisateur (ou fourni) : 404 sinon, comme les autres routes.
      *
      * @param utilisateurId id de l'utilisateur connecté
-     * @param filtre        période, compte, catégorie, libellé et texte (note ou libellé)
+     * @param filtre        période, compte, catégorie, libellé et texte (note, libellé ou libellé bancaire)
      * @return la liste filtrée
      */
     @Transactional(readOnly = true)
@@ -99,6 +100,7 @@ public class OperationService {
     @Transactional
     public DtoOperation modifier(UUID utilisateurId, Long id, DtoOperationSaisie dto) {
         Operation operation = trouver(utilisateurId, id);
+        verifierDeplacement(utilisateurId, operation, dto.getCompteId());
         appliquer(utilisateurId, operation, dto);
         periodeService.couvrir(utilisateurId, operation.getDate());
         try {
@@ -128,6 +130,16 @@ public class OperationService {
                 .orElseThrow(() -> new ResourceNotFoundException(OPERATION_INTROUVABLE));
     }
 
+    // Une opération importée ne peut pas rejoindre un compte où la même ligne de relevé est déjà importée.
+    // Vérifié avant de modifier l'opération : la requête de contrôle enverrait sinon la modification à la base.
+    private void verifierDeplacement(UUID utilisateurId, Operation operation, Long compteId) {
+        if (operation.getIdentifiantBancaire() == null || compteId == null || compteId.equals(operation.getCompte().getId())) return;
+        Compte compte = compteService.trouver(utilisateurId, compteId);
+        if (operationRepository.existsByCompteIdAndIdentifiantBancaireAndIdNot(compteId, operation.getIdentifiantBancaire(), operation.getId())) {
+            throw new BusinessRuleException("Cette opération est déjà importée sur le compte « " + compte.getNom() + " ».");
+        }
+    }
+
     // Applique la saisie à l'opération selon les règles communes (voir SaisieOperationResolver)
     private void appliquer(UUID utilisateurId, Operation operation, DtoOperationSaisie dto) {
         SaisieOperationResolver.Resolue existant = operation.getId() == null ? null
@@ -147,6 +159,6 @@ public class OperationService {
         return new DtoOperation(operation.getId(), operation.getCompte().getId(), operation.getDate(), operation.getType(),
                 operation.getMontant(), operation.getCategorie().getId(),
                 operation.getLibelle() == null ? null : operation.getLibelle().getId(), operation.getNote(),
-                operation.getRecurrence() == null ? null : operation.getRecurrence().getId());
+                operation.getRecurrence() == null ? null : operation.getRecurrence().getId(), operation.getLibelleBancaire());
     }
 }

@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-10-14
+derniere_relecture: 2026-12-10
 ---
 
 # Comptes
@@ -23,7 +23,8 @@ Les comptes de l'utilisateur (« Compte courant », « Livret A »…). Un premi
   "dateSoldeInitial": "2026-09-25",
   "archive": false,
   "solde": 135.5,
-  "dernierUtilise": true
+  "dernierUtilise": true,
+  "numeroBancaire": "99999000011111111111"
 }
 ```
 
@@ -32,6 +33,7 @@ Les comptes de l'utilisateur (« Compte courant », « Livret A »…). Un premi
 | `solde` | Solde initial + revenus − dépenses datés **à partir de** `dateSoldeInitial`. Le solde initial est celui du matin de cette date : les opérations du jour même comptent. |
 | `dernierUtilise` | Compte de la dernière opération saisie : à proposer par défaut à la saisie. |
 | `archive` | N'est plus proposé à la saisie ; l'historique reste. |
+| `numeroBancaire` | Numéro du compte à la banque, sans espaces : reconnaît le compte d'un [relevé importé](imports.md). `null` s'il n'est pas renseigné. |
 
 ## `GET /comptes`
 
@@ -45,18 +47,21 @@ Les comptes de l'utilisateur (« Compte courant », « Livret A »…). Un premi
 | `soldeInitial` | montant | Oui | Peut être négatif (découvert) ; 2 décimales au plus |
 | `dateSoldeInitial` | date | Oui | |
 | `archive` | booléen | Non | Ignoré à la création ; voir la modification |
+| `numeroBancaire` | texte | Non | 50 caractères au plus ; espaces retirés, lettres mises en majuscules |
 
 ```json
 { "nom": "Livret A", "soldeInitial": 1200, "dateSoldeInitial": "2026-10-01" }
 ```
 
-**201** : `DtoCompte` créé.
+- **201** : `DtoCompte` créé.
+- **409** : un autre compte de l'utilisateur a déjà ce numéro bancaire.
 
 ## `PUT /comptes/{id}`
 
-Mêmes champs que la création, tous renvoyés. `archive` est facultatif : `true` archive le compte, `false` le désarchive, et absent, l'état actuel est gardé.
+Mêmes champs que la création, tous renvoyés. `archive` est facultatif : `true` archive le compte, `false` le désarchive, et absent, l'état actuel est gardé. `numeroBancaire` aussi : absent, il est gardé ; vide (`""`), il est retiré.
 
-**200** : `DtoCompte` modifié, avec son solde recalculé.
+- **200** : `DtoCompte` modifié, avec son solde recalculé.
+- **409** : un autre compte de l'utilisateur a déjà ce numéro bancaire.
 
 ## `DELETE /comptes/{id}`
 

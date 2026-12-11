@@ -13,6 +13,7 @@ const operation: Operation = {
     libelleId: 5,
     note: null,
     recurrenceId: null,
+    libelleBancaire: null,
 };
 
 const libelle: Libelle = {

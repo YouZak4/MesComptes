@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-10-14
+derniere_relecture: 2026-12-11
 ---
 
 # Libellés
@@ -29,7 +29,7 @@ Le libellé dit ce qu'est une opération (« Netflix », « Loyer ») et porte u
 
 - **Sans `q`** : tous les libellés, fournis et personnels, masqués et archivés compris, triés par nom dans l'ordre alphabétique français.
 - **Avec `q`**, pour l'autocomplétion :
-  - les libellés dont le nom contient `q`, sans tenir compte des majuscules ni des espaces en trop ;
+  - les libellés dont le nom contient `q`, sans tenir compte des majuscules, des accents ni des espaces en trop (« equip » trouve « Équipement moto ») ;
   - les plus utilisés par l'utilisateur d'abord, **20 au plus** ;
   - sont exclus les libellés archivés ou masqués, et ceux dont la catégorie est archivée ou masquée.
 
@@ -39,7 +39,7 @@ Le libellé dit ce qu'est une opération (« Netflix », « Loyer ») et porte u
 
 | Champ | Type | Obligatoire | Règle |
 |---|---|---|---|
-| `nom` | texte | Oui | 100 caractères au plus ; unique comme pour les catégories (majuscules et espaces ignorés) |
+| `nom` | texte | Oui | 100 caractères au plus ; unique comme pour les catégories (majuscules, accents et espaces ignorés) |
 | `categorieId` | id | Oui | Catégorie par défaut, non archivée |
 | `archive` | booléen | Non | Ignoré à la création ; voir la modification |
 

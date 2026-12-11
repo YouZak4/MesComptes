@@ -5,3 +5,6 @@
 # Scripts Windows : CRLF
 *.cmd text eol=crlf
 *.bat text eol=crlf
+
+# Relevés OFX de test : gardés octet pour octet (Windows-1252, fins de ligne CRLF)
+back/src/test/resources/ofx/*.ofx -text

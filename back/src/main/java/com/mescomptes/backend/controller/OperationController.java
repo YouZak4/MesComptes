@@ -32,7 +32,7 @@ public class OperationController {
     private final RecurrenceService recurrenceService;
 
     // Filtres facultatifs : ?periodeId=&compteId=&categorieId=&libelleId=&q=
-    @Operation(summary = "Liste les opérations, filtrées", description = "Filtres facultatifs et combinables. q cherche dans la note et le libellé.")
+    @Operation(summary = "Liste les opérations, filtrées", description = "Filtres facultatifs et combinables. q cherche dans la note, le libellé et le libellé bancaire.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Opérations, des plus récentes aux plus anciennes"),
             @ApiResponse(responseCode = "404", description = "Un filtre désigne une période, un compte, une catégorie ou un libellé introuvable")

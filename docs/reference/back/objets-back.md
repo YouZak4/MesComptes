@@ -1,5 +1,5 @@
 ---
-derniere_relecture: 2026-11-25
+derniere_relecture: 2026-12-11
 ---
 
 # Les objets du back MesComptes
@@ -59,6 +59,8 @@ Un compte bancaire de l'utilisateur. Il a un `nom`, un `soldeInitial` (qui peut 
 
 `archive` : un compte archivé n'est plus proposé à la saisie mais son historique reste consultable.
 
+`numeroBancaire` (facultatif) : le numéro du compte à la banque, sans espaces et en majuscules. Il reconnaît le compte d'un relevé importé (balise `ACCTID`). Deux comptes d'un même utilisateur ne peuvent pas avoir le même numéro (`uk_compte_utilisateur_numero_bancaire`).
+
 ### Periode (`periode`)
 
 Un cycle de budget (en général un mois) **commun à tous les comptes** de l'utilisateur, avec `dateDebut`, `dateFin` et un `nom` (par défaut le mois de la date de fin, par exemple « Février 2026 », modifiable).
@@ -78,7 +80,7 @@ Il y en a deux sortes :
 - **fournie** (`utilisateur` vide) : fait partie de la liste par défaut, est commune à tous, n'est pas modifiable mais peut être masquée ;
 - **personnelle** (`utilisateur` renseigné) : créée par l'utilisateur, modifiable. Si elle est déjà utilisée, elle est archivée plutôt que supprimée.
 
-Unicité du nom : avant chaque enregistrement, `nom` est nettoyé (espaces en trop retirés) et `nomNormalise` est calculé en minuscules. La contrainte `(utilisateur_id, nom_normalise)` empêche d'avoir « Courses » et « courses  » chez le même utilisateur. C'est la classe utilitaire `Noms` qui fait ce nettoyage.
+Unicité du nom : avant chaque enregistrement, `nom` est nettoyé (espaces en trop retirés) et `nomNormalise` est calculé en minuscules et sans accents. La contrainte `(utilisateur_id, nom_normalise)` empêche d'avoir « Courses » et « courses  » chez le même utilisateur ; le service refuse en plus un nom déjà pris par un élément fourni (« Vehicule » à cause de « Véhicule »). C'est la classe utilitaire `Noms` qui fait ce nettoyage. La migration `V5__noms_uniques_sans_accents.sql` a fusionné les doublons d'accent existants : un élément personnel dans le fourni de même nom, deux personnels dans le plus ancien.
 
 ### Libelle (`libelle`)
 
@@ -97,9 +99,10 @@ Le cœur de l'application : une dépense ou un revenu.
 - `montant` : **toujours positif** (la base le vérifie), arrondi au centime ;
 - `type` : `DEPENSE` ou `REVENU`, **déduit de la catégorie**, c'est lui qui donne le sens du montant ;
 - `categorie` (obligatoire), `libelle` (facultatif), `note` (texte libre) ;
-- `recurrence` : renseignée si l'opération a été créée automatiquement par une récurrence.
+- `recurrence` : renseignée si l'opération a été créée automatiquement par une récurrence ;
+- `identifiantBancaire` et `libelleBancaire` : renseignés si l'opération vient d'un relevé importé. L'identifiant est le `FITID` de la ligne, ou une empreinte (`EMPREINTE-…`) s'il manque ; le libellé bancaire est le texte de la banque. Ni l'un ni l'autre ne se modifient ; la note reste à l'utilisateur.
 
-Un index sur `(compte_id, date)` accélère les listes et les calculs de solde. La contrainte unique `(recurrence_id, date)` empêche qu'une récurrence crée deux fois la même opération le même jour.
+Un index sur `(compte_id, date)` accélère les listes et les calculs de solde. La contrainte unique `(recurrence_id, date)` empêche qu'une récurrence crée deux fois la même opération le même jour, et `(compte_id, identifiant_bancaire)` qu'une ligne de relevé soit importée deux fois sur le même compte.
 
 ### Recurrence (`recurrence`)
 
@@ -115,10 +118,12 @@ Un modèle d'opération qui revient tout seul : loyer, salaire, abonnements. Ell
 - `TypeOperation` : `DEPENSE`, `REVENU`.
 - `Frequence` : `MENSUELLE`, `ANNUELLE`.
 - `TypeElement` : `CATEGORIE`, `LIBELLE` (pour le masquage).
+- `EtatLigneImport` : `NOUVELLE`, `DEJA_IMPORTEE`, `RAPPROCHEE`, `ERREUR` (une ligne de relevé à l'analyse).
 
 ### Classes d'appui
 
 - `Noms` : nettoie les noms (`nettoyer`), les met en forme pour l'unicité (`normaliser`) et prépare un texte de recherche sûr pour un `LIKE` (`motifRecherche`).
+- `importation.LecteurOfx` : lit un relevé OFX 1 ou 2 et rend un `ReleveOfx` (compte, devise, plage) et ses `LigneOfx` brutes, sans règle métier ni dépendance à Spring. Ce n'est pas un parseur XML : il n'interprète ni DTD ni entité externe.
 - `CustomUserDetails` : enveloppe un `Utilisateur` pour Spring Security. Elle expose son identifiant de connexion, son mot de passe haché, ses rôles et son `id`, que les contrôleurs utilisent pour ne servir que ses données.
 
 ## 2. Les DTO
@@ -139,8 +144,8 @@ Le parcours : `DtoRegister` → `DtoInscriptionEnAttente` → (mail) → `DtoVer
 
 ### Comptes et périodes
 
-- `DtoCompteSaisie` : nom (100 caractères max), solde initial (2 décimales max), date du solde initial. `archive` est ignoré à la création et sert à désarchiver.
-- `DtoCompte` : reprend l'entité et ajoute deux valeurs calculées : `solde` (solde initial + revenus − dépenses datées à partir de la date du solde initial) et `dernierUtilise` (le compte de la dernière opération saisie, proposé par défaut au front).
+- `DtoCompteSaisie` : nom (100 caractères max), solde initial (2 décimales max), date du solde initial. `archive` est ignoré à la création et sert à désarchiver. `numeroBancaire` (50 max) : absent, il est gardé ; vide, il est retiré.
+- `DtoCompte` : reprend l'entité (dont `numeroBancaire`) et ajoute deux valeurs calculées : `solde` (solde initial + revenus − dépenses datées à partir de la date du solde initial) et `dernierUtilise` (le compte de la dernière opération saisie, proposé par défaut au front).
 - `DtoPeriodeSaisie` : tout est facultatif. Sans nom, le nom par défaut est utilisé. Sans dates, `PeriodeService` les déduit des périodes existantes (la nouvelle période suit la précédente).
 - `DtoPeriode` : id, nom, dates.
 
@@ -154,8 +159,17 @@ Le parcours : `DtoRegister` → `DtoInscriptionEnAttente` → (mail) → `DtoVer
 ### Opérations
 
 - `DtoOperationSaisie` : compte et montant obligatoires, montant strictement positif. Pas de champ `type` : il vient de la catégorie. Raccourcis : date vide = aujourd'hui, catégorie vide = catégorie par défaut du libellé (il faut l'un des deux). Note limitée à 255 caractères.
-- `DtoOperation` : l'opération avec des **ids** à la place des objets liés (`compteId`, `categorieId`, `libelleId`, `recurrenceId`). Le front retrouve les noms dans les listes qu'il a déjà chargées.
-- `FiltreOperations` : un `record` (objet immuable) qui regroupe les filtres facultatifs et combinables de `GET /operations` : période, compte, catégorie, libellé et un texte `q` cherché dans la note et le libellé. Il est traduit en requête par `OperationSpecifications`.
+- `DtoOperation` : l'opération avec des **ids** à la place des objets liés (`compteId`, `categorieId`, `libelleId`, `recurrenceId`), et son `libelleBancaire` si elle a été importée. Le front retrouve les noms dans les listes qu'il a déjà chargées.
+- `FiltreOperations` : un `record` (objet immuable) qui regroupe les filtres facultatifs et combinables de `GET /operations` : période, compte, catégorie, libellé et un texte `q` cherché dans la note, le libellé et le libellé bancaire. Il est traduit en requête par `OperationSpecifications`.
+
+### Import de relevés
+
+- `DtoAnalyseImport` : le résultat de `POST /imports/analyse`. `compteId` (choisi, ou reconnu par son numéro : `compteReconnu`), `numeroBancaire` lu dans le relevé, plage `dateDebut`/`dateFin` et `lignes`.
+- `DtoLigneAnalysee` : une ligne de l'écran de vérification. `rang` dans le fichier, `identifiantBancaire`, `date`, `type` (déduit du signe), `montant` positif, `libelleBancaire`, `etat`, `erreur`, `virement` (« Virement ? »), `avantSoldeInitial`, `cochee` (rapprochée, ou nouvelle et pas un virement), `categorieId` proposée (« Autres dépenses » ou « Autres revenus ») et `rapprochement`.
+- `DtoRapprochement` : l'opération existante qu'une ligne rapprochée complèterait : `operationId`, `date`, `montant` actuel, `nom` (son libellé, à défaut sa catégorie) et `recurrence`.
+- `DtoImportSaisie` : le compte, un `numeroBancaire` à mémoriser (facultatif) et les `lignes` retenues (1 à 10 000).
+- `DtoLigneImportSaisie` : une ligne retenue, telle que l'analyse l'a donnée (identifiant, date, type, montant, libellé bancaire), avec la catégorie et le libellé choisis, ou `nouveauLibelle` (libellé tapé, créé avec l'import), ou `operationRapprocheeId` (opération existante à compléter).
+- `DtoResultatImport` : le récapitulatif : `creees`, `dejaPresentes`, `rapprochees`, et la plage `dateMin`/`dateMax` des opérations créées ou rapprochées.
 
 ### Récurrences
 

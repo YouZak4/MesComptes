@@ -13,7 +13,9 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "operation",
         indexes = @Index(name = "idx_operation_compte_date", columnList = "compte_id, date"),
-        uniqueConstraints = @UniqueConstraint(name = "uk_operation_recurrence_date", columnNames = {"recurrence_id", "date"}),
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_operation_recurrence_date", columnNames = {"recurrence_id", "date"}),
+                @UniqueConstraint(name = "uk_operation_compte_identifiant_bancaire", columnNames = {"compte_id", "identifiant_bancaire"})},
         check = @CheckConstraint(name = "ck_operation_montant", constraint = "montant > 0"))
 @Getter
 @Setter
@@ -54,4 +56,10 @@ public class Operation {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "recurrence_id")
     private Recurrence recurrence;
+
+    // Renseignés si l'opération vient d'un relevé importé : identifiant de la ligne (FITID ou empreinte), unique par compte,
+    // et texte de la banque. Ils ne se modifient pas ; la note reste à l'utilisateur.
+    private String identifiantBancaire;
+
+    private String libelleBancaire;
 }

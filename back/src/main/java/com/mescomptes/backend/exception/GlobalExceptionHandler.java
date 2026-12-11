@@ -1,6 +1,7 @@
 package com.mescomptes.backend.exception;
 
 import com.mescomptes.backend.model.dto.DtoApiError;
+import com.mescomptes.backend.service.ImportService;
 import lombok.extern.slf4j.Slf4j;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -11,6 +12,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.stream.Collectors;
 
@@ -69,6 +71,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<DtoApiError> handleUnreadable(HttpMessageNotReadableException ex, HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Le corps de la requête est invalide ou absent.", request);
+    }
+
+    // Fichier plus gros que la limite du serveur (MultipartConfig), refusé avant d'être lu
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<DtoApiError> handleMaxUploadSize(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONTENT_TOO_LARGE, "FILE_TOO_LARGE", ImportService.FICHIER_TROP_GROS, request);
     }
 
     // Capture toutes les autres erreurs non prévues

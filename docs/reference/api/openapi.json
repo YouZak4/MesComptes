@@ -18,6 +18,9 @@
     "description" : "Modèles d'opérations ajoutées d'elles-mêmes chaque mois ou chaque année",
     "name" : "Récurrences"
   }, {
+    "description" : "Import de relevés bancaires OFX : analyse du fichier, puis enregistrement des lignes retenues",
+    "name" : "Imports"
+  }, {
     "description" : "Profil de l'utilisateur connecté",
     "name" : "Utilisateur"
   }, {
@@ -648,6 +651,16 @@
               }
             },
             "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Un autre compte de l'utilisateur a déjà ce numéro bancaire"
           }
         },
         "summary" : "Crée un compte",
@@ -716,7 +729,7 @@
         "tags" : [ "Comptes" ]
       },
       "put" : {
-        "description" : "archive : true archive, false désarchive, absent garde l'état actuel.",
+        "description" : "archive : true archive, false désarchive, absent garde l'état actuel. numeroBancaire : absent le garde, vide le retire.",
         "operationId" : "modifier_4",
         "parameters" : [ {
           "in" : "path",
@@ -746,7 +759,7 @@
                 }
               }
             },
-            "description" : "OK"
+            "description" : "Compte modifié"
           },
           "400" : {
             "content" : {
@@ -787,10 +800,216 @@
               }
             },
             "description" : "Introuvable, ou appartient à un autre utilisateur"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Un autre compte de l'utilisateur a déjà ce numéro bancaire"
           }
         },
         "summary" : "Modifie un compte",
         "tags" : [ "Comptes" ]
+      }
+    },
+    "/imports" : {
+      "post" : {
+        "description" : "Crée ou rapproche toutes les opérations, ou aucune. Les lignes dont l'identifiant bancaire existe déjà sur le compte sont écartées et comptées. operationRapprocheeId : l'opération existante est complétée au lieu d'en créer une. nouveauLibelle : le libellé est créé avec l'import. numeroBancaire renseigné : mémorisé sur le compte.",
+        "operationId" : "importer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DtoImportSaisie"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoResultatImport"
+                }
+              }
+            },
+            "description" : "Récapitulatif de l'import"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Corps invalide : champ obligatoire manquant, format ou longueur"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "JWT absent, invalide ou expiré (AUTH_REQUIRED, INVALID_TOKEN, TOKEN_EXPIRED)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Compte, catégorie, libellé ou opération à rapprocher introuvable"
+          },
+          "409" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Numéro bancaire déjà pris par un autre compte, ou import concurrent du même relevé"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Compte archivé, ou ligne refusée (catégorie d'un autre type, élément archivé, rapprochement qui ne correspond plus) : rien n'est créé"
+          }
+        },
+        "summary" : "Importe les lignes retenues",
+        "tags" : [ "Imports" ]
+      }
+    },
+    "/imports/analyse" : {
+      "post" : {
+        "description" : "Lit le fichier en mémoire et n'enregistre rien. Sans compteId, le compte est reconnu par son numéro bancaire s'il est mémorisé. Chaque ligne a son état (NOUVELLE, DEJA_IMPORTEE, ERREUR) et une catégorie proposée.",
+        "operationId" : "analyser",
+        "parameters" : [ {
+          "description" : "Compte choisi ; absent : reconnu par son numéro bancaire",
+          "in" : "query",
+          "name" : "compteId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "fichier" : {
+                    "type" : "string",
+                    "format" : "binary",
+                    "description" : "Relevé .ofx ou .qfx, 1 Mo au plus"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoAnalyseImport"
+                }
+              }
+            },
+            "description" : "Lignes du relevé, prêtes pour l'écran de vérification"
+          },
+          "400" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Corps invalide : champ obligatoire manquant, format ou longueur"
+          },
+          "401" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "JWT absent, invalide ou expiré (AUTH_REQUIRED, INVALID_TOKEN, TOKEN_EXPIRED)"
+          },
+          "403" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Utilisateur connecté sans le rôle requis (ACCESS_DENIED)"
+          },
+          "404" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Compte introuvable"
+          },
+          "413" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Fichier de plus de 1 Mo, refusé avant lecture"
+          },
+          "422" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DtoApiError"
+                }
+              }
+            },
+            "description" : "Fichier illisible, trop gros, hors euros, à plusieurs comptes ou sans opération ; compte archivé"
+          }
+        },
+        "summary" : "Analyse un relevé OFX",
+        "tags" : [ "Imports" ]
       }
     },
     "/libelles" : {
@@ -1228,7 +1447,7 @@
     },
     "/operations" : {
       "get" : {
-        "description" : "Filtres facultatifs et combinables. q cherche dans la note et le libellé.",
+        "description" : "Filtres facultatifs et combinables. q cherche dans la note, le libellé et le libellé bancaire.",
         "operationId" : "lister_2",
         "parameters" : [ {
           "in" : "query",
@@ -2562,6 +2781,35 @@
   },
   "components" : {
     "schemas" : {
+      "DtoAnalyseImport" : {
+        "type" : "object",
+        "properties" : {
+          "compteId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "compteReconnu" : {
+            "type" : "boolean"
+          },
+          "dateDebut" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dateFin" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "lignes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DtoLigneAnalysee"
+            }
+          },
+          "numeroBancaire" : {
+            "type" : "string"
+          }
+        }
+      },
       "DtoApiError" : {
         "properties" : {
           "error" : {
@@ -2698,6 +2946,9 @@
           "nom" : {
             "type" : "string"
           },
+          "numeroBancaire" : {
+            "type" : "string"
+          },
           "solde" : {
             "type" : "number"
           },
@@ -2721,11 +2972,39 @@
             "maxLength" : 100,
             "minLength" : 0
           },
+          "numeroBancaire" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
           "soldeInitial" : {
             "type" : "number"
           }
         },
         "required" : [ "dateSoldeInitial", "nom", "soldeInitial" ]
+      },
+      "DtoImportSaisie" : {
+        "type" : "object",
+        "properties" : {
+          "compteId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "lignes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DtoLigneImportSaisie"
+            },
+            "maxItems" : 10000,
+            "minItems" : 0
+          },
+          "numeroBancaire" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "compteId", "lignes" ]
       },
       "DtoInscriptionEnAttente" : {
         "type" : "object",
@@ -2784,6 +3063,101 @@
           }
         },
         "required" : [ "categorieId", "nom" ]
+      },
+      "DtoLigneAnalysee" : {
+        "type" : "object",
+        "properties" : {
+          "avantSoldeInitial" : {
+            "type" : "boolean"
+          },
+          "categorieId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "cochee" : {
+            "type" : "boolean"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "erreur" : {
+            "type" : "string"
+          },
+          "etat" : {
+            "type" : "string",
+            "enum" : [ "NOUVELLE", "DEJA_IMPORTEE", "RAPPROCHEE", "ERREUR" ]
+          },
+          "identifiantBancaire" : {
+            "type" : "string"
+          },
+          "libelleBancaire" : {
+            "type" : "string"
+          },
+          "montant" : {
+            "type" : "number"
+          },
+          "rang" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rapprochement" : {
+            "$ref" : "#/components/schemas/DtoRapprochement"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "DEPENSE", "REVENU" ]
+          },
+          "virement" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DtoLigneImportSaisie" : {
+        "type" : "object",
+        "properties" : {
+          "categorieId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "identifiantBancaire" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "libelleBancaire" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          },
+          "libelleId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "montant" : {
+            "type" : "number",
+            "exclusiveMinimum" : 0,
+            "maximum" : 9999999999.99
+          },
+          "nouveauLibelle" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "operationRapprocheeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "DEPENSE", "REVENU" ]
+          }
+        },
+        "required" : [ "date", "identifiantBancaire", "montant", "type" ]
       },
       "DtoLogin" : {
         "type" : "object",
@@ -2867,6 +3241,9 @@
           "id" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "libelleBancaire" : {
+            "type" : "string"
           },
           "libelleId" : {
             "type" : "integer",
@@ -2973,6 +3350,28 @@
           }
         },
         "required" : [ "nom" ]
+      },
+      "DtoRapprochement" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "montant" : {
+            "type" : "number"
+          },
+          "nom" : {
+            "type" : "string"
+          },
+          "operationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "recurrence" : {
+            "type" : "boolean"
+          }
+        }
       },
       "DtoRecurrence" : {
         "type" : "object",
@@ -3114,6 +3513,31 @@
           }
         },
         "required" : [ "jeton" ]
+      },
+      "DtoResultatImport" : {
+        "type" : "object",
+        "properties" : {
+          "creees" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "dateMax" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dateMin" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "dejaPresentes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rapprochees" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
       },
       "DtoTableauDeBord" : {
         "type" : "object",

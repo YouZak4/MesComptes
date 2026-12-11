@@ -33,7 +33,8 @@ public class CompteController {
 
     @Operation(summary = "Crée un compte")
     @ApiResponses({
-            @ApiResponse(responseCode = "201", description = "Compte créé")
+            @ApiResponse(responseCode = "201", description = "Compte créé"),
+            @ApiResponse(responseCode = "409", description = "Un autre compte de l'utilisateur a déjà ce numéro bancaire")
     })
     @PostMapping
     public ResponseEntity<DtoCompte> creer(@AuthenticationPrincipal CustomUserDetails utilisateur,
@@ -41,7 +42,12 @@ public class CompteController {
         return ResponseEntity.status(HttpStatus.CREATED).body(compteService.creer(utilisateur.getId(), dto));
     }
 
-    @Operation(summary = "Modifie un compte", description = "archive : true archive, false désarchive, absent garde l'état actuel.")
+    @Operation(summary = "Modifie un compte", description = "archive : true archive, false désarchive, absent garde l'état actuel. "
+            + "numeroBancaire : absent le garde, vide le retire.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Compte modifié"),
+            @ApiResponse(responseCode = "409", description = "Un autre compte de l'utilisateur a déjà ce numéro bancaire")
+    })
     @PutMapping("/{id}")
     public DtoCompte modifier(@AuthenticationPrincipal CustomUserDetails utilisateur,
                               @PathVariable Long id, @Valid @RequestBody DtoCompteSaisie dto) {
