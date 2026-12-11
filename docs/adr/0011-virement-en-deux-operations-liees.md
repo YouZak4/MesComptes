@@ -1,7 +1,7 @@
 # 0011 – Un virement est deux opérations liées
 
 - **Date :** 2026-12-11
-- **Statut :** Proposé
+- **Statut :** Accepté
 
 ## Contexte
 

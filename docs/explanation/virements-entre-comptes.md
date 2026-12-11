@@ -6,7 +6,7 @@ derniere_relecture: 2026-12-11
 
 Cette page cadre les virements entre deux comptes d'un même utilisateur avant tout développement : le besoin, les règles métier, l'effet sur les soldes et le tableau de bord, le lien avec l'import des relevés, le découpage en lots et les critères de réussite. Le choix de modèle est dans l'[ADR 0011](../adr/0011-virement-en-deux-operations-liees.md). Le reste de l'application est décrit dans la [conception](conception-mescomptes.md), l'import dans [Import de relevés bancaires](import-releves-bancaires.md).
 
-**Statut : proposée le 2026-12-11, à valider.** Les questions ouvertes sont dans [Questions](#questions) ; on y répond en écrivant « (ma réponse : …) ».
+**Statut : validée le 2026-12-11.** Les choix faits sur les questions de départ sont résumés dans [Décisions](#décisions).
 
 ## Besoin
 
@@ -21,9 +21,9 @@ Le test sur les relevés réels de juin à novembre l'a montré : 16 lignes sur 
 
 | Inclus | Exclu |
 |---|---|
-| Virement entre deux comptes du même utilisateur, saisi à la main | Virement vers un tiers ou vers un compte d'un autre utilisateur : c'est une dépense |
+| Virement entre deux comptes du même utilisateur, saisi à la main | Virement vers un tiers ou vers un compte d'un autre utilisateur (un cadeau d'anniversaire) : c'est une dépense |
 | Virement récurrent (« 100 € sur le livret le 1er du mois ») | Frais de virement : une dépense à part si la banque en prend |
-| Effet sur les soldes et le tableau de bord | Devises, virements entre deux devises |
+| Effet sur les soldes et le tableau de bord, montant « Mis de côté » de la période | Devises, virements entre deux devises |
 | Reconnaissance des virements à l'import d'un relevé | Objectifs d'épargne, intérêts calculés |
 | Transformation d'une dépense et d'un revenu déjà saisis en virement | |
 
@@ -80,6 +80,7 @@ Le virement n'est ni une dépense ni un revenu : il **n'entre pas** dans les rev
 - **Un seul compte** : une ligne **« Virements »** donne le net de la période (par exemple « − 500 € vers vos autres comptes »), sous les trois chiffres. Le solde de la période reste revenus − dépenses ; le solde prévu en fin de période, qui est le solde du compte, compte les virements.
 - Les dernières opérations affichent les deux côtés avec une puce « Virement » (icône de flèches, couleur neutre de la charte) et le nom de l'autre compte : « Vers Livret A », « Depuis Compte courant ».
 - Les virements récurrents à venir entrent dans le solde prévu du compte, comme les autres récurrences.
+- **Mis de côté** : sur « Tous les comptes », un quatrième chiffre donne ce qui a été mis de côté sur la période, défini à la [règle 9](#9-comptes-dépargne-et-comptes-non-suivis).
 
 ### 5. Écran Opérations
 
@@ -100,7 +101,7 @@ Pour reprendre les « Épargne » et « Virement interne » déjà saisis ou imp
 
 - Sur une dépense ou un revenu, l'action **« C'est un virement »** demande l'autre compte.
 - L'application cherche sur ce compte une opération de sens contraire, de même montant, à 5 jours au plus, qui n'est pas déjà un virement. Si elle la trouve, elle propose de **lier les deux** : aucune opération n'est créée, chaque côté garde sa date, sa note et ses données bancaires, et perd sa catégorie et son libellé. Sinon, elle **crée le côté manquant** à la même date.
-- Une liste « Virements possibles » (dans Opérations ou Réglages) propose toutes les paires trouvées de cette façon, à valider une par une ou toutes ensemble. Voir [question 3](#questions).
+- Une liste « Virements possibles », dans Opérations, propose toutes les paires trouvées de cette façon, à valider une par une ou toutes ensemble. Elle sert à la reprise des virements déjà saisis ou importés ; l'action sert à un oubli ponctuel.
 
 ### 8. Import d'un relevé
 
@@ -124,12 +125,24 @@ Commencer par « VIR » ne suffit plus : 16 des 32 lignes « VIR » des relevés
 
 Le rapprochement de la règle 8 de l'import ne lie jamais une ligne ordinaire à un côté de virement, ni l'inverse : le sens de l'opération seul ne suffit plus, il faut aussi la même nature.
 
-### 9. Comptes suivis et comptes extérieurs
+### 9. Comptes d'épargne et comptes non suivis
 
-Un virement relie deux comptes de MesComptes. Pour mettre de l'argent sur un compte qu'on ne suit pas (un PEA dont on ne veut pas saisir les achats), deux choix, voir [question 1](#questions) :
+Un virement relie deux comptes de MesComptes appartenant à l'utilisateur. Un versement à quelqu'un d'autre (un cadeau d'anniversaire, un remboursement à un ami) reste une dépense, même si la banque l'écrit « VIR ».
 
-- créer ce compte dans MesComptes et n'y saisir que les virements : son solde dit ce qu'on y a versé ;
-- ou garder une dépense ordinaire « Épargne » : l'argent sort du patrimoine suivi.
+**Compte non suivi.** Un compte de l'utilisateur dont on ne veut pas saisir les opérations (un PEA, dont les achats d'actions restent hors de l'application) se crée quand même dans MesComptes, et ne reçoit que des virements. Son solde montre ce qui y a été versé, pas sa valeur de marché.
+
+**Compte d'épargne.** Un compte se marque « Compte d'épargne » dans Réglages (livret, PEA, assurance vie). Le compte créé à l'inscription n'en est pas un.
+
+**Mis de côté.** Sur « Tous les comptes », le tableau de bord affiche à côté des revenus, des dépenses et du solde de la période le montant **mis de côté** :
+
+- mis de côté = virements d'un compte ordinaire vers un compte d'épargne − virements d'un compte d'épargne vers un compte ordinaire, datés dans la période ;
+- un virement entre deux comptes d'épargne, ou entre deux comptes ordinaires, n'y entre pas ;
+- le montant peut être négatif : il s'affiche alors « Repris sur l'épargne » ;
+- il compte la date de la sortie du virement ;
+- les virements récurrents à venir de la période donnent un « mis de côté prévu », comme le solde prévu ;
+- sans compte d'épargne, le chiffre n'apparaît pas.
+
+Exemple : 500 € du compte courant vers le Livret A et 100 € vers le PEA, puis 200 € du Livret A vers le compte courant pour une réparation : 400 € mis de côté sur la période.
 
 ## Impact technique prévu
 
@@ -141,6 +154,7 @@ Indicatif : la référence ([objets du back](../reference/back/objets-back.md), 
 |---|---|
 | table `virement` | `id`, `utilisateur_id` (`fk_virement_utilisateur`) |
 | `operation.virement_id` | facultatif, `fk_operation_virement`, index `idx_operation_virement` |
+| `compte.epargne` | booléen, faux par défaut |
 | `operation.categorie_id` | devient facultatif : `ck_operation_categorie_ou_virement` impose une catégorie à toute opération qui n'est pas un côté de virement, et aucune à un côté de virement |
 | `recurrence.compte_arrivee_id` | facultatif, `fk_recurrence_compte_arrivee` ; `recurrence.categorie_id` facultatif avec la même contrainte croisée |
 
@@ -157,9 +171,9 @@ Indicatif : la référence ([objets du back](../reference/back/objets-back.md), 
 | `POST /virements/lier` | Transforme une ou deux opérations existantes en virement ([règle 7](#7-transformer-des-opérations-existantes-en-virement)) |
 | `GET /virements/possibles` | Paires dépense/revenu qui ressemblent à un virement |
 
-`DtoOperation` gagne `virementId` et `compteLie` (id et nom de l'autre compte). `DELETE /operations/{id}` sur un côté supprime le virement entier. Les récurrences gagnent `compteArriveeId`. L'import gagne, par ligne, `compteVirementId` à l'analyse (proposition) et à l'enregistrement (choix).
+`DtoOperation` gagne `virementId` et `compteLie` (id et nom de l'autre compte). `DtoCompte` et `DtoCompteSaisie` gagnent `epargne`. `DtoTableauDeBord` gagne `virements` (net de la période, sur un seul compte), `misDeCote` et `misDeCotePrevu` (sur tous les comptes). `DELETE /operations/{id}` sur un côté supprime le virement entier. Les récurrences gagnent `compteArriveeId`. L'import gagne, par ligne, `compteVirementId` à l'analyse (proposition) et à l'enregistrement (choix).
 
-**Front** : le choix « Virement » dans la saisie rapide et le formulaire de récurrence, la puce « Virement » (icône Lucide `arrow-left-right`), la ligne « Virements » du tableau de bord sur un compte, l'action « C'est un virement » dans Opérations, la colonne virement de l'écran d'import.
+**Front** : le choix « Virement » dans la saisie rapide et le formulaire de récurrence, la case « Compte d'épargne » dans Réglages, le chiffre « Mis de côté » du tableau de bord, la puce « Virement » (icône Lucide `arrow-left-right`), la ligne « Virements » du tableau de bord sur un compte, l'action « C'est un virement » dans Opérations, la colonne virement de l'écran d'import.
 
 **Sécurité** : les deux comptes vérifiés par `utilisateurId` (404) à chaque route, y compris les comptes reçus à l'import ; une opération liée par `POST /virements/lier` vérifiée de même ; aucun virement possible vers un compte archivé.
 
@@ -169,7 +183,7 @@ Chaque lot est une branche `feat/…`, livrable seule, avec ses tests et sa camp
 
 | Lot | Contenu | Valeur pour l'utilisateur |
 |---|---|---|
-| A. Virements saisis | Modèle, saisie rapide, modification, suppression, dissociation, Opérations, soldes, tableau de bord | Un virement ne compte plus comme une dépense |
+| A. Virements saisis | Modèle, saisie rapide, modification, suppression, dissociation, Opérations, soldes, tableau de bord, comptes d'épargne et « Mis de côté » | Un virement ne compte plus comme une dépense ; on voit ce qu'on a mis de côté |
 | B. Reprise et récurrences | « C'est un virement », liste des virements possibles, virements récurrents | Reprendre les « Épargne » déjà importés ; l'épargne mensuelle se saisit seule |
 | C. Import | Reconnaissance par numéro ou nom de compte, colonne virement de l'écran de vérification, création et rapprochement des côtés ; fin du badge « Virement ? » | Les virements d'un relevé s'importent justes, dans n'importe quel ordre |
 
@@ -186,6 +200,8 @@ Le lot C ouvre la voie au lot 2 de l'import (contrôle du solde, recul du solde 
 5. Supprimer un côté supprime les deux.
 6. Dissocier donne une dépense et un revenu, avec les catégories choisies.
 7. Un virement d'un compte vers lui-même, vers un compte archivé, ou d'un montant nul est refusé (422 ou 400) ; vers un compte d'un autre utilisateur, 404.
+8. Livret A et PEA marqués comptes d'épargne : 500 € vers le Livret A, 100 € vers le PEA et 200 € du Livret A vers le compte courant donnent « Mis de côté 400 € » sur « Tous les comptes » ; un virement du Livret A vers le PEA ne le change pas.
+9. Sans compte d'épargne, le chiffre « Mis de côté » n'apparaît pas.
 
 ### Lot B
 
@@ -200,14 +216,14 @@ Le lot C ouvre la voie au lot 2 de l'import (contrôle du solde, recul du solde 
 3. Importer le relevé du compte courant puis celui du livret : un seul virement, avec les données bancaires des deux côtés. Dans l'ordre inverse, même résultat.
 4. Un virement créé par une récurrence le 01 et passé par la banque le 03 est rapproché.
 
-## Questions
+## Décisions
 
-À trancher avant le lot A. Une recommandation accompagne chaque question.
+Questions de départ tranchées par Romain le 2026-12-11.
 
-| # | Question | Recommandation |
+| # | Question | Décision |
 |---|---|---|
-| 1 | Un compte qu'on ne suit pas (PEA, compte d'une autre banque) : le créer dans MesComptes pour y verser, ou garder une dépense « Épargne » ? ([règle 9](#9-comptes-suivis-et-comptes-extérieurs)) | Le créer : le virement reste juste et son solde montre ce qu'on y a mis. (ma réponse : …) |
-| 2 | Sur « Tous les comptes », faut-il un chiffre « Mis de côté ce mois » (net des virements vers les livrets) ? Il faudrait marquer certains comptes comme comptes d'épargne. | Pas au lot A ; à rajouter si le besoin se confirme à l'usage. (ma réponse : …) |
-| 3 | Reprise des virements déjà importés (juin à novembre) : liste des virements possibles à valider en bloc, ou action une par une ? ([règle 7](#7-transformer-des-opérations-existantes-en-virement)) | Les deux : la liste pour la reprise, l'action pour un oubli ponctuel. (ma réponse : …) |
-| 4 | Les virements récurrents : dans le lot B, ou plus tard ? | Lot B : une épargne mensuelle est le cas le plus courant. (ma réponse : …) |
-| 5 | Ordre des travaux : virements (A, B, C) avant le reste du lot 2 de l'import ? | Oui : le contrôle du solde suppose des soldes justes sur chaque compte. (ma réponse : …) |
+| 1 | Un compte de l'utilisateur qu'on ne suit pas (PEA) : le créer dans MesComptes, ou garder une dépense « Épargne » ? | Le créer et n'y passer que des virements ; son solde montre ce qui a été versé. Un versement à un tiers reste une dépense ([règle 9](#9-comptes-dépargne-et-comptes-non-suivis)). |
+| 2 | Un chiffre « Mis de côté » sur « Tous les comptes », avec des comptes marqués d'épargne ? | Oui, dès le lot A ([règle 9](#9-comptes-dépargne-et-comptes-non-suivis)). |
+| 3 | Reprise des virements déjà importés : liste à valider en bloc, ou action une par une ? | Les deux : la liste pour la reprise, l'action pour un oubli ponctuel ([règle 7](#7-transformer-des-opérations-existantes-en-virement)). |
+| 4 | Virements récurrents : au lot B, ou plus tard ? | Au lot B ([règle 6](#6-virements-récurrents)). |
+| 5 | Virements (lots A, B, C) avant le reste du lot 2 de l'import ? | Oui : le contrôle du solde suppose des soldes justes sur chaque compte. |

@@ -30,7 +30,7 @@ Un utilisateur possède un ou plusieurs comptes ; il ne voit jamais les données
 - Un compte peut être archivé : il disparaît de la saisie mais son historique reste consultable.
 - L'utilisateur a un **nom** obligatoire et un **prénom** facultatif (un pseudo peut tenir dans le nom seul). Le mot de passe est saisi deux fois à l'inscription. Changer d'adresse mail demande le mot de passe puis un code envoyé à la nouvelle adresse.
 - À l'inscription, un premier compte « Compte courant » est créé automatiquement pour que l'utilisateur puisse saisir tout de suite.
-- Les virements entre deux comptes d'un même utilisateur ne sont pas gérés en V1. Ils sont cadrés dans [Virements entre ses propres comptes](virements-entre-comptes.md), en cours de validation.
+- Les virements entre deux comptes d'un même utilisateur ne sont pas gérés en V1. Ils sont cadrés dans [Virements entre ses propres comptes](virements-entre-comptes.md), validé le 2026-12-11.
 
 ## Périodes
 
