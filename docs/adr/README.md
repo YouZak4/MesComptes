@@ -22,3 +22,4 @@ Un ADR note une décision structurante et surtout **pourquoi** elle a été pris
 | 0008 | [Toute modification de schéma passe par Flyway](0008-toute-modification-de-schema-par-flyway.md) | Accepté |
 | 0009 | [Les relevés s'importent au format OFX, par un lecteur unique et tolérant](0009-import-des-releves-au-format-ofx.md) | Accepté |
 | 0010 | [Le fichier de relevé importé n'est pas conservé](0010-fichier-importe-non-conserve.md) | Accepté |
+| 0011 | [Un virement est deux opérations liées](0011-virement-en-deux-operations-liees.md) | Accepté |
