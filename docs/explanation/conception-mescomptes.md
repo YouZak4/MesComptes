@@ -30,7 +30,7 @@ Un utilisateur possède un ou plusieurs comptes ; il ne voit jamais les données
 - Un compte peut être archivé : il disparaît de la saisie mais son historique reste consultable.
 - L'utilisateur a un **nom** obligatoire et un **prénom** facultatif (un pseudo peut tenir dans le nom seul). Le mot de passe est saisi deux fois à l'inscription. Changer d'adresse mail demande le mot de passe puis un code envoyé à la nouvelle adresse.
 - À l'inscription, un premier compte « Compte courant » est créé automatiquement pour que l'utilisateur puisse saisir tout de suite.
-- Les virements entre deux comptes d'un même utilisateur ne sont pas gérés en V1.
+- Les virements entre deux comptes d'un même utilisateur ne sont pas gérés en V1. Ils sont cadrés dans [Virements entre ses propres comptes](virements-entre-comptes.md), en cours de validation.
 
 ## Périodes
 
@@ -197,7 +197,7 @@ Toutes les routes sont sous `/api`, protégées par le JWT existant, et ne renvo
 La V1 s'arrête à la saisie, aux récurrences et au tableau de bord ; le reste vient ensuite, dans cet ordre proposé :
 
 1. Justificatifs (photo ou PDF lié à l'opération).
-2. Virements entre deux comptes du même utilisateur.
+2. Virements entre deux comptes du même utilisateur ; cadrés dans [Virements entre ses propres comptes](virements-entre-comptes.md), à faire avant le lot 2 de l'import.
 3. Budgets par catégorie et alerte en cas de dépassement.
 4. Graphiques sur plusieurs périodes et export CSV / Excel.
 5. Import du relevé bancaire : OFX d'abord, CSV ensuite ; cadré dans [Import de relevés bancaires](import-releves-bancaires.md).

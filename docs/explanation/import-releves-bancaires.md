@@ -178,7 +178,7 @@ Les virements entre comptes ne sont pas dans la V1. Un relevé en contient pourt
 
 - La ligne reçoit le badge « Virement ? » quand son libellé bancaire contient le numéro bancaire ou le nom d'un autre compte de l'utilisateur, ou commence par « VIR ».
 - Une ligne « Virement ? » est **décochée par défaut** : elle n'est pas importée, sauf si l'utilisateur la coche pour l'importer comme une dépense ou un revenu ordinaire.
-- Le vrai traitement (un virement qui débite un compte et crédite l'autre, hors des totaux) viendra avec les virements entre comptes.
+- Le vrai traitement (un virement qui débite un compte et crédite l'autre, hors des totaux) viendra avec les virements entre comptes. Il est cadré dans [Virements entre ses propres comptes](virements-entre-comptes.md#8-import-dun-relevé), dont la règle 8 remplacera celle-ci au lot C.
 
 ### 10. Solde du compte
 
